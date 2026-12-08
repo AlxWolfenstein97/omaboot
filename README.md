@@ -1,8 +1,8 @@
 # OmaBoot
 
 **Omarchy themes your desktop. OmaBoot carries the same palette into the Limine
-bootloader — mockup previews in the Appearance menu, then a managed color block in
-`/boot/limine.conf`.**
+bootloader (when Limine is the active boot backend) — mockup previews in the
+Appearance menu, then a managed color block in `/boot/limine.conf`.**
 
 ![OmaBoot on Hackerman — Limine mockup wearing the Omarchy palette](preview.png)
 
@@ -189,6 +189,17 @@ omarchy plugin enable io.github.alxwolfenstein97.omaboot
    `/boot/limine.conf`. Install / uninstall / arm-all / wipe use the same TTY.
 3. Color keys (`term_*`, `backdrop`, branding/help colors) live inside the
    managed block. Everything else in the file is preserved.
+
+## Boot backend support (4.6-aware)
+
+OmaBoot is **Limine-only** (it manages Limine color keys in `limine.conf`).
+
+- **Supported (apply/clear writes):** systems where `omarchy-boot-backend` reports `limine` and `/boot/limine.conf` exists.
+- **Not applied (safe no-op / clear notice):** `systemd-boot`, `none`, unknown, or non-Limine states. No limine config is written.
+- **Typical 4.6 cases:** fresh Omarchy 4.6 UEFI installs default to `systemd-boot` (OmaBoot won’t apply). Older 4.0.x–4.5 Limine installs, or 4.6 systems that are still Limine-backed (legacy/upgrade/selected dual-boot BIOS/CSM cases), can use OmaBoot when Limine is active.
+- **Secure Boot:** OmaBoot only edits Limine color entries in `limine.conf` (no kernel cmdline/boot image rebuild). Any Secure Boot behavior depends on your existing Limine/Omarchy boot setup.
+
+If you want VT/console *color* theming on systemd-boot, use **OmaVT** (kernel `vt.default_*` params via Omarchy boot cmdline).
 
 CLI:
 

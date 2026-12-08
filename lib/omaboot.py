@@ -16,6 +16,7 @@ import json
 import multiprocessing as mp
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -913,11 +914,40 @@ def generate_all_previews(branding: str | None = None) -> list[Path]:
     return out
 
 
+def boot_backend() -> str:
+    tool = shutil.which("omarchy-boot-backend")
+    if not tool:
+        return "unknown"
+    result = subprocess.run([tool], check=False, capture_output=True, text=True)
+    if result.returncode != 0:
+        return "unknown"
+    return (result.stdout or "").strip() or "unknown"
+
+
+def limine_supported_reason() -> tuple[bool, str]:
+    backend = boot_backend()
+    limine = limine_conf_path()
+    if backend == "limine":
+        if limine.is_file():
+            return True, "limine backend active"
+        return False, f"limine backend active but {limine} not found"
+    if backend in {"systemd-boot", "none", "unknown", ""}:
+        return False, f"active boot backend is '{backend or 'unknown'}' (OmaBoot currently patches Limine only)"
+    # staged/promoted/trial states can report managed backends differently; be explicit.
+    return False, f"active boot backend is '{backend}' (OmaBoot currently patches Limine only)"
+
+
 def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
     slug = slugify(slug)
     if theme_dir(slug) is None:
         note(f"theme not found: {slug}")
         return 1
+
+    supported, reason = limine_supported_reason()
+    if not supported:
+        note(f"cannot apply boot palette: {reason}")
+        note("No changes made. Omarchy 4.6 fresh UEFI installs use systemd-boot by default; Limine applies only on Limine-backed installs (legacy/upgraded/selected cases).")
+        return 2
 
     palette = palette_from_theme(slug)
     existing = read_limine_conf()
@@ -1019,6 +1049,25 @@ def clear_limine_colors(*, quiet: bool = False, dry_run: bool = False) -> int:
     Bare Limine grays are not what Omarchy ships — uninstall / clear should
     leave the familiar Omarchy boot look, not stock Limine.
     """
+    supported, reason = limine_supported_reason()
+    limine = limine_conf_path()
+    if not supported:
+        # No limine config to touch on this boot backend.
+        state = paths()["state"]
+        for name in ("current", "last-block.conf"):
+            (state / name).unlink(missing_ok=True)
+        if not quiet:
+            note(f"nothing to clear: {reason}")
+        return 0
+
+    if not limine.is_file():
+        state = paths()["state"]
+        for name in ("current", "last-block.conf"):
+            (state / name).unlink(missing_ok=True)
+        if not quiet:
+            note(f"no limine.conf at {limine}; nothing to clear")
+        return 0
+
     existing = read_limine_conf()
     has_block = BLOCK_START in existing
     has_loose = any(_is_managed_assignment(ln) for ln in existing.splitlines())

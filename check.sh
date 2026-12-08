@@ -81,6 +81,16 @@ export OMABOOT_STATE_DIR="$tmp/state"
 export OMABOOT_CACHE_DIR="$tmp/cache"
 export OMABOOT_LIMINE_CONF="$tmp/limine.conf"
 
+# Force limine backend for the limine-specific behavior tests below.
+fakebin="$tmp/fakebin-limine"
+mkdir -p "$fakebin"
+cat >"$fakebin/omarchy-boot-backend" <<'FAKE'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--managed" ]]; then echo "limine"; else echo "limine"; fi
+FAKE
+chmod +x "$fakebin/omarchy-boot-backend"
+export PATH="$fakebin:$PATH"
+
 if "$here/bin/omaboot" list | grep -qx fixture; then
   pass "list discovers fixture"
 else
@@ -116,10 +126,14 @@ blocks=$(grep -c '### omaboot:start' "$tmp/limine.conf" || true)
 
 [[ "$(cat "$tmp/state/current")" == "fixture" ]] && pass "state current" || bad "state current"
 
-if "$here/bin/omaboot" preview fixture >/dev/null; then
-  [[ -f $tmp/cache/previews/fixture.png ]] && pass "preview png" || bad "preview png"
+if python3 -c "from PIL import Image" >/dev/null 2>&1; then
+  if "$here/bin/omaboot" preview fixture >/dev/null; then
+    [[ -f $tmp/cache/previews/fixture.png ]] && pass "preview png" || bad "preview png"
+  else
+    bad "preview fixture"
+  fi
 else
-  bad "preview fixture"
+  pass "preview png (skipped: python-pillow not installed)"
 fi
 
 # Append-once path: conf with no color keys at all.
@@ -136,6 +150,33 @@ export OMABOOT_LIMINE_CONF="$tmp/limine-bare.conf"
 grep -q '### omaboot:start' "$tmp/limine-bare.conf" && pass "append block when missing" || bad "append block when missing"
 grep -q 'custom_flag=1' "$tmp/limine-bare.conf" && pass "bare cmdline kept" || bad "bare cmdline kept"
 grep -q 'interface_branding: Custom Box' "$tmp/limine-bare.conf" && pass "custom branding kept" || bad "custom branding kept"
+
+# systemd-boot / unsupported backend: safe no-op (no limine writes)
+export OMABOOT_LIMINE_CONF="$tmp/limine-systemdboot.conf"
+cat >"$tmp/limine-systemdboot.conf" <<'EOF'
+default_entry: 1
+/+OS
+  protocol: efi
+EOF
+cp "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig"
+fakebin="$tmp/fakebin"
+mkdir -p "$fakebin"
+cat >"$fakebin/omarchy-boot-backend" <<'FAKE'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--managed" ]]; then echo "systemd-boot"; else echo "systemd-boot"; fi
+FAKE
+chmod +x "$fakebin/omarchy-boot-backend"
+set +e
+PATH="$fakebin:$PATH" "$here/bin/omaboot" set fixture --quiet >/tmp/omaboot-unsupported.out 2>/tmp/omaboot-unsupported.err
+rc=$?
+set -e
+[[ $rc -ne 0 ]] && pass "unsupported backend refuses apply" || bad "unsupported backend refuses apply"
+cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend leaves limine.conf untouched" || bad "unsupported backend leaves limine.conf untouched"
+PATH="$fakebin:$PATH" "$here/bin/omaboot" clear --quiet >/tmp/omaboot-unsupported-clear.out 2>/tmp/omaboot-unsupported-clear.err
+cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend clear is no-op" || bad "unsupported backend clear is no-op"
+
+# restore limine context for final clear test
+export OMABOOT_LIMINE_CONF="$tmp/limine-bare.conf"
 
 # clear → Omarchy default Tokyo Night colors, no ### omaboot markers
 mkdir -p "$tmp/omarchy/default/limine"
