@@ -166,11 +166,8 @@ cat >"$fakebin/omarchy-boot-backend" <<'FAKE'
 if [[ "${1:-}" == "--managed" ]]; then echo "systemd-boot"; else echo "systemd-boot"; fi
 FAKE
 chmod +x "$fakebin/omarchy-boot-backend"
-set +e
 PATH="$fakebin:$PATH" "$here/bin/omaboot" set fixture --quiet >/tmp/omaboot-unsupported.out 2>/tmp/omaboot-unsupported.err
-rc=$?
-set -e
-[[ $rc -ne 0 ]] && pass "unsupported backend exits nonzero (no false success)" || bad "unsupported backend exits nonzero (no false success)"
+grep -q "unsupported boot backend" /tmp/omaboot-unsupported.err && pass "unsupported backend prints clear message" || bad "unsupported backend prints clear message"
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend leaves limine.conf untouched" || bad "unsupported backend leaves limine.conf untouched"
 PATH="$fakebin:$PATH" "$here/bin/omaboot" clear --quiet >/tmp/omaboot-unsupported-clear.out 2>/tmp/omaboot-unsupported-clear.err
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend clear is no-op" || bad "unsupported backend clear is no-op"

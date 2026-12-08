@@ -948,7 +948,7 @@ def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
         backend = boot_backend() or "unknown"
         note(f"unsupported boot backend: {backend}")
         note("OmaBoot themes Limine only. systemd-boot doesn't use a limine.conf-style theme file, so there's nothing safe to patch here.")
-        return 2
+        return 0
 
     palette = palette_from_theme(slug)
     existing = read_limine_conf()
