@@ -195,7 +195,7 @@ omarchy plugin enable io.github.alxwolfenstein97.omaboot
 OmaBoot is **Limine-only** (it manages Limine color keys in `limine.conf`).
 
 - **Supported (apply/clear writes):** systems where `omarchy-boot-backend` reports `limine` and `/boot/limine.conf` exists.
-- **Not applied (safe no-op / clear notice):** `systemd-boot`, `none`, unknown, or non-Limine states. No limine config is written.
+- **Unsupported backends:** no-op (no limine config written).
 - **Typical 4.6 cases:** fresh Omarchy 4.6 UEFI installs default to `systemd-boot` (OmaBoot won’t apply). Older Limine-backed installs or 4.6 systems that are still Limine-backed (legacy/upgrade/selected dual-boot BIOS/CSM cases) can use OmaBoot when Limine is active.
 - **Secure Boot:** OmaBoot only edits Limine color entries in `limine.conf` (no kernel cmdline/boot image rebuild). Any Secure Boot behavior depends on your existing Limine/Omarchy boot setup.
 

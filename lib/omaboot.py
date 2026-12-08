@@ -943,11 +943,10 @@ def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
         note(f"theme not found: {slug}")
         return 1
 
-    supported, reason = limine_supported_reason()
+    supported, _reason = limine_supported_reason()
     if not supported:
-        note(f"cannot apply boot palette: {reason}")
-        note("No changes made. OmaBoot only themes Limine (/boot/limine.conf). This system's active boot backend is not Limine, so OmaBoot can't safely patch it.")
-        return 2
+        # Non-Limine backend: no-op.
+        return 0
 
     palette = palette_from_theme(slug)
     existing = read_limine_conf()
@@ -1049,15 +1048,13 @@ def clear_limine_colors(*, quiet: bool = False, dry_run: bool = False) -> int:
     Bare Limine grays are not what Omarchy ships — uninstall / clear should
     leave the familiar Omarchy boot look, not stock Limine.
     """
-    supported, reason = limine_supported_reason()
+    supported, _reason = limine_supported_reason()
     limine = limine_conf_path()
     if not supported:
-        # No limine config to touch on this boot backend.
+        # Unsupported backend: no-op.
         state = paths()["state"]
         for name in ("current", "last-block.conf"):
             (state / name).unlink(missing_ok=True)
-        if not quiet:
-            note(f"nothing to clear: {reason}")
         return 0
 
     if not limine.is_file():

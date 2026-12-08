@@ -151,7 +151,7 @@ grep -q '### omaboot:start' "$tmp/limine-bare.conf" && pass "append block when m
 grep -q 'custom_flag=1' "$tmp/limine-bare.conf" && pass "bare cmdline kept" || bad "bare cmdline kept"
 grep -q 'interface_branding: Custom Box' "$tmp/limine-bare.conf" && pass "custom branding kept" || bad "custom branding kept"
 
-# systemd-boot / unsupported backend: safe no-op (no limine writes)
+# systemd-boot / unsupported backend: silent no-op (no limine writes)
 export OMABOOT_LIMINE_CONF="$tmp/limine-systemdboot.conf"
 cat >"$tmp/limine-systemdboot.conf" <<'EOF'
 default_entry: 1
@@ -166,11 +166,7 @@ cat >"$fakebin/omarchy-boot-backend" <<'FAKE'
 if [[ "${1:-}" == "--managed" ]]; then echo "systemd-boot"; else echo "systemd-boot"; fi
 FAKE
 chmod +x "$fakebin/omarchy-boot-backend"
-set +e
 PATH="$fakebin:$PATH" "$here/bin/omaboot" set fixture --quiet >/tmp/omaboot-unsupported.out 2>/tmp/omaboot-unsupported.err
-rc=$?
-set -e
-[[ $rc -ne 0 ]] && pass "unsupported backend refuses apply" || bad "unsupported backend refuses apply"
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend leaves limine.conf untouched" || bad "unsupported backend leaves limine.conf untouched"
 PATH="$fakebin:$PATH" "$here/bin/omaboot" clear --quiet >/tmp/omaboot-unsupported-clear.out 2>/tmp/omaboot-unsupported-clear.err
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend clear is no-op" || bad "unsupported backend clear is no-op"
