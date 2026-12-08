@@ -946,7 +946,7 @@ def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
     supported, reason = limine_supported_reason()
     if not supported:
         note(f"cannot apply boot palette: {reason}")
-        note("No changes made. Omarchy 4.6 fresh UEFI installs use systemd-boot by default; Limine applies only on Limine-backed installs (legacy/upgraded/selected cases).")
+        note("No changes made. OmaBoot only themes Limine (/boot/limine.conf). This system's active boot backend is not Limine, so OmaBoot can't safely patch it.")
         return 2
 
     palette = palette_from_theme(slug)
