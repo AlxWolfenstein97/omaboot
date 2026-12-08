@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.omaboot",
   "name": "OmaBoot",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "author": "AlxWolfenstein97",
   "license": "MIT",
-  "description": "Appearance \u2192 Extenders \u2192 Boot: Limine boot color picker. Not broken \u2014 read the README to arm the Appearance menu after install.",
+  "description": "Appearance \u2192 Extenders \u2192 Boot: preview and apply Omarchy theme colors to Limine (Limine-managed systems).",
   "homepage": "https://github.com/AlxWolfenstein97/omaboot",
   "repository": "https://github.com/AlxWolfenstein97/omaboot",
   "kinds": [

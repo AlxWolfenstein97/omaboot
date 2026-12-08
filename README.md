@@ -10,7 +10,7 @@ Stock Omarchy paints Hyprland, the terminal, and your GTK apps. The boot menu
 keeps the install-day Tokyo Night hex. Your desktop wears Hackerman neon; the
 firmware menu still looks like 2024.
 
-OmaBoot closes that gap the same way Appearance → Unlock works for Plymouth: a
+OmaBoot closes that gap the same way an Appearance image picker:
 labelled image picker, one mockup per installed theme, then sudo in Omarchy’s
 floating terminal to patch `/boot/limine.conf`. Install / wipe stay in the
 TTY you started. Boot is not user-land, so apply is **not** tied to
@@ -31,13 +31,12 @@ making *another* theme is more worth it. Longer origin / stop-line:
 | Extreme compatibility | Stock + user + foreign themes all appear in the picker automatically. |
 | True Theme Vibe | Mockups track **current** Limine chrome + your theme’s hex — **much closer**, if not identical, to what those colors look like on bare metal. Still **not** a framebuffer capture. |
 | Carousel-safe | Mockups are 1536×864 (menu-images thumbnail size). Current Limine is dead-centered, so the 768×475 tile crop mostly shaves empty sides. |
-| Snappy pickers | Mockups warm in parallel across CPU cores and **skip tiles whose `colors.toml` / branding / layout haven’t changed** — reopen is near-instant. On par with Omarchy’s stock Appearance carousels; Cursors often feels even snappier. |
+| Snappy pickers | Mockups warm in parallel across CPU cores and **skip tiles whose `colors.toml` / branding / layout haven’t changed** — reopen is near-instant. |
 
 We are **not** putting WYSIWYG screenshots in themes. Themes stay palette-only;
 OmaBoot draws the chrome itself. True pixel-identical boot art would need QEMU /
 reboot loops or per-theme bitmaps — that narrows the scope we refuse to narrow.
-Plymouth Unlock looks “real” because Omarchy already ships unlock chrome; boot
-does not, so we draw from the palette against a single Limine layout.
+Plymouth has its own stock theme path; Limine boot does not ship per-theme art in Omarchy, so we draw from the palette against a single Limine layout.
 
 ### Why a picker (and no theme-set hook)?
 
@@ -49,7 +48,7 @@ OmaCursor / OmaVT.
 
 ## What you get
 
-- **Appearance → Extenders → Boot** in the Omarchy menu — same carousel picker as Unlock /
+- **Appearance → Extenders → Boot** in the Omarchy menu — same image-picker flow as other Omarchy Appearance screens (
   Theme / Background.
 - **Live theme discovery** — every Omarchy theme with a `colors.toml` under
   `~/.config/omarchy/themes` or `$OMARCHY_PATH/themes`.
@@ -122,7 +121,7 @@ Appearance menu helper: `./tools/install-style-menu.sh --yes`.
 **Full wipe (this plugin)** — same ease as `install.sh --yes`
 (full teardown + `plugin remove`; ledger-only `pkg drop` — only packages this install
 recorded pulling; pre-existing deps stay; drop may fail and the package stays if something
-else still needs it — e.g. you installed Goverlay after we pulled Pillow — that’s fine):
+else still needs it — e.g. another package you installed later still depends on it — that’s fine):
 
 ```sh
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/uninstall.sh --yes
@@ -185,7 +184,7 @@ omarchy plugin enable io.github.alxwolfenstein97.omaboot
 1. `bin/omaboot-switcher` renders PNG mockups into
    `~/.cache/omarchy/omaboot/previews/`, then opens `omarchy-menu-images`.
 2. On selection, the menu launches Omarchy’s floating terminal running `omaboot-set`
-   (same privilege pattern as Unlock), which prompts for sudo and patches
+   which opens a floating terminal for sudo and patches
    `/boot/limine.conf`. Install / uninstall / arm-all / wipe use the same TTY.
 3. Color keys (`term_*`, `backdrop`, branding/help colors) live inside the
    managed block. Everything else in the file is preserved.
@@ -230,13 +229,13 @@ a manual shell restart; also scrubs orphan Extender rows for siblings removed wi
 Omarchy `plugin remove` never runs `uninstall.sh` (dir delete only) — always
 `./uninstall.sh` first so this TTY can restore Omarchy Tokyo Night boot paint.
 
-**Full wipe** — one shot (`--yes` skips pkg Y/n, ledger-only drops of packages this install recorded pulling (may fail and stay if something else still needs them — e.g. Goverlay after Pillow), and removes the plugin):
+**Full wipe** — one shot (`--yes` skips pkg Y/n, ledger-only drops of packages this install recorded pulling (may fail and stay if something else still needs them), and removes the plugin):
 
 ```sh
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/uninstall.sh --yes
 ```
 
-## Fresh VM smoke test
+## Omarchy 4.6 smoke test
 
 ```sh
 omarchy plugin add https://github.com/AlxWolfenstein97/omaboot.git --enable
@@ -246,7 +245,7 @@ omarchy plugin add https://github.com/AlxWolfenstein97/omaboot.git --enable
 # Parallel install.sh: shared Pillow flock; siblings only ask for their own missing pkgs
 # ./uninstall.sh → this TTY: omaboot clear → Tokyo Night + optional itemized pkg drop
 # Skip pkg prompts (n) + disable → reinstall → uninstall again → answer y if you want drops
-# With mangohud/goverlay kept, Pillow drop may fail — fine; clear/uninstall still work without Pillow
+# If another package still depends on a pulled dep, pkg drop may fail and leave it installed (fine)
 ```
 
 ## Limits, honestly

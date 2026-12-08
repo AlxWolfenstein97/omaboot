@@ -1102,8 +1102,7 @@ def remove_marked(content: str, start: str, end: str) -> str:
 def menu_action() -> str:
     switcher = plugin_dir() / "bin" / "omaboot-switcher"
     setter = plugin_dir() / "bin" / "omaboot-set"
-    # Same privilege pattern as Appearance → Unlock: picker first, then a floating
-    # terminal so sudo can prompt for a password.
+    # Picker first, then a floating terminal so sudo can prompt for a password.
     return (
         f'theme="$({switcher})"; '
         f'[[ -n $theme ]] && omarchy-launch-floating-terminal-with-presentation '
