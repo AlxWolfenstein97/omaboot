@@ -10,7 +10,11 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container:
+      image: archlinux:latest
+      # An init process reaps exited children, as on a real system; without
+      # it, killed helpers linger as zombies and process-cleanup tests fail.
+      options: --init
     steps:
       - name: Packages
         run: pacman -Syu --noconfirm --needed git python python-pillow jq npm which diffutils ttf-dejavu sudo ripgrep adwaita-cursors adw-gtk-theme gtk3 >/dev/null
