@@ -203,7 +203,6 @@ pairs = [
     ("omaobs", "io.github.alxwolfenstein97.omaobs"),
     ("omaboot", "io.github.alxwolfenstein97.omaboot"),
     ("omavt", "io.github.alxwolfenstein97.omavt"),
-    ("omatty", "io.github.alxwolfenstein97.omatty"),
     ("omahud", "io.github.alxwolfenstein97.omahud"),
 ]
 text = menu.read_text(encoding="utf-8")

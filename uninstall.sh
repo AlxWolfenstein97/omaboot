@@ -70,7 +70,7 @@ ask_pkg_drop() {
         note "  pacman Required By: ${req:-none}"
         ;;
       terminus-font)
-        note "terminus-font — OmaTTY console faces"
+        note "terminus-font — legacy console faces"
         ;;
       adw-gtk-theme)
         note "adw-gtk-theme — GTK theme Chroma paints over"

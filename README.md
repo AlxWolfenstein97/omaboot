@@ -274,7 +274,6 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/check.sh
   ships).
 - Sibling plugins: [OmaOBS](https://github.com/AlxWolfenstein97/omaobs),
   [OmaVT](https://github.com/AlxWolfenstein97/omavt),
-  [OmaTTY](https://github.com/AlxWolfenstein97/omatty),
   [OmaCursor](https://github.com/AlxWolfenstein97/omacursor),
   [OmaHud](https://github.com/AlxWolfenstein97/omahud),
   [Chroma](https://github.com/AlxWolfenstein97/chroma).
