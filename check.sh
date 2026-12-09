@@ -201,6 +201,21 @@ grep -q 'term_background: 1a1b26' "$tmp/limine-bare.conf" && pass "clear restore
 grep -q 'custom_flag=1' "$tmp/limine-bare.conf" && pass "clear kept cmdline" || bad "clear kept cmdline"
 grep -q 'interface_branding: Custom Box' "$tmp/limine-bare.conf" && pass "clear kept branding text" || bad "clear kept branding text"
 
+# Hardware-only stock theme gate: Omarchy hides built-ins for other machines
+# (anduril-bluechip is ARM-only). The pickers must not offer it on x86 while
+# still keeping a user-installed theme that carries the same hardware file.
+stock="${OMARCHY_PATH}/themes"
+mkdir -p "$stock/stock-ok" "$stock/arm-only" "$tmp/.config/omarchy/themes/user-arm-only"
+for theme_dir in "$stock/stock-ok" "$stock/arm-only" "$tmp/.config/omarchy/themes/user-arm-only"; do
+  cp "$tmp/.config/omarchy/themes/fixture/colors.toml" "$theme_dir/colors.toml"
+done
+printf 'anduril,bluechip\n' >"$stock/arm-only/hardware"
+printf 'anduril,bluechip\n' >"$tmp/.config/omarchy/themes/user-arm-only/hardware"
+listed=$("$here/bin/omaboot" list)
+grep -qx 'stock-ok' <<<"$listed" && pass "stock theme listed" || bad "stock theme listed"
+grep -qx 'user-arm-only' <<<"$listed" && pass "user hardware theme kept" || bad "user hardware theme kept"
+grep -qx 'arm-only' <<<"$listed" && bad "stock hardware theme hidden" || pass "stock hardware theme hidden"
+
 if command -v omarchy >/dev/null 2>&1; then
   if omarchy plugin validate "$here" >/dev/null 2>&1; then
     pass "omarchy plugin validate"

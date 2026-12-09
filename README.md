@@ -51,7 +51,8 @@ OmaCursor / OmaVT.
 - **Appearance → Extenders → Boot** in the Omarchy menu — same image-picker flow as other Omarchy Appearance screens (
   Theme / Background.
 - **Live theme discovery** — every Omarchy theme with a `colors.toml` under
-  `~/.config/omarchy/themes` or `$OMARCHY_PATH/themes`.
+  `~/.config/omarchy/themes` or `$OMARCHY_PATH/themes`. Stock themes built for
+  other hardware are hidden, matching `omarchy theme list`.
 - **Mockups** — current Limine chrome (centered branding + help, snapshot tree
   with `N | timestamp`, inverse selection, version footer) colored from that
   theme’s palette.

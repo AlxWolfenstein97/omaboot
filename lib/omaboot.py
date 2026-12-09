@@ -220,6 +220,46 @@ def theme_dir(slug: str) -> Path | None:
     return None
 
 
+def _theme_available(entry: Path, root: Path) -> bool:
+    """Respect Omarchy's hardware-only gate for stock themes.
+
+    A built-in theme for another machine ships a ``hardware`` file listing the
+    device-tree compatible strings it targets (for example the ARM-only
+    anduril-bluechip theme).  Omarchy's own ``omarchy theme list`` hides those;
+    extenders scan the stock theme directory directly and must apply the same
+    gate so they never offer a theme that cannot work here.  User themes are
+    never gated: dropping one in ~/.config/omarchy/themes is an explicit choice.
+    """
+    hardware = entry / "hardware"
+    if root != paths()["stock_themes"] or not hardware.is_file():
+        return True
+    try:
+        wanted = {
+            line.strip().lower()
+            for line in hardware.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+    except OSError:
+        return True
+    if not wanted:
+        return True
+    for source in (
+        Path("/proc/device-tree/compatible"),
+        Path("/sys/firmware/devicetree/base/compatible"),
+    ):
+        try:
+            data = source.read_bytes()
+        except OSError:
+            continue
+        have = {
+            item.decode("utf-8", "replace").strip().lower()
+            for item in data.split(b"\0")
+            if item.strip()
+        }
+        return bool(wanted & have)
+    return False
+
+
 def list_theme_slugs() -> list[str]:
     found: set[str] = set()
     for root in (paths()["user_themes"], paths()["stock_themes"]):
@@ -229,7 +269,7 @@ def list_theme_slugs() -> list[str]:
             if entry.name.startswith("."):
                 continue
             if entry.is_dir() or entry.is_symlink():
-                if (entry / "colors.toml").is_file():
+                if (entry / "colors.toml").is_file() and _theme_available(entry, root):
                     found.add(entry.name)
     return sorted(found)
 
