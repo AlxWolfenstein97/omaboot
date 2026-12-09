@@ -13,7 +13,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Packages
-        run: pacman -Syu --noconfirm --needed git python python-pillow jq npm which diffutils ttf-dejavu sudo ripgrep adwaita-cursors >/dev/null
+        run: pacman -Syu --noconfirm --needed git python python-pillow jq npm which diffutils ttf-dejavu sudo ripgrep adwaita-cursors adw-gtk-theme gtk3 >/dev/null
       - uses: actions/checkout@v4
       - name: Omarchy 4.6
         run: git clone -q --depth 1 --branch v4.6.0 https://github.com/omacom/omarchy /usr/share/omarchy
