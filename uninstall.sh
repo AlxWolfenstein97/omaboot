@@ -19,6 +19,21 @@ menu_lock="$HOME/.local/state/omarchy/style-extenders/menu.lock"
 
 note() { printf 'omaboot: %s\n' "$1"; }
 
+reset_limine_paint() {
+  local backend
+  backend="$(omarchy-boot-backend 2>/dev/null || echo unknown)"
+  if [[ $backend == limine ]]; then
+    if "$here/bin/omaboot" clear; then
+      note "Omarchy default Limine colors restored"
+    else
+      note "clear failed — limine.conf may still have ### omaboot markers"
+    fi
+  else
+    "$here/bin/omaboot" clear >/dev/null 2>&1 || true
+    note "Limine paint skipped — boot backend is ${backend}; OmaBoot only patches Limine"
+  fi
+}
+
 try_pkg_drop() {
   # Best-effort: drop packages we may have pulled. If something else still
   # needs them, pacman refuses and we leave them — that is fine.
@@ -99,11 +114,7 @@ omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
 
 if (( assume_yes )); then
   note "full wipe (--yes): resetting Limine paint inline"
-  if "$here/bin/omaboot" clear; then
-    note "Omarchy default Limine colors restored"
-  else
-    note "clear failed — limine.conf may still have ### omaboot markers"
-  fi
+  reset_limine_paint
   if ((${#pkgs_we_pulled[@]})); then
     note "full wipe (--yes): dropping only packages this install recorded pulling"
     try_pkg_drop "${pkgs_we_pulled[@]}"
@@ -112,11 +123,7 @@ if (( assume_yes )); then
   fi
 else
   note "resetting Limine paint (may prompt for sudo)"
-  if "$here/bin/omaboot" clear; then
-    note "Omarchy default Limine colors restored"
-  else
-    note "clear failed — limine.conf may still have ### omaboot markers"
-  fi
+  reset_limine_paint
   if ((${#pkgs_we_pulled[@]})); then
     ask_pkg_drop "${pkgs_we_pulled[@]}"
   else

@@ -1057,6 +1057,10 @@ def clear_limine_colors(*, quiet: bool = False, dry_run: bool = False) -> int:
         state = paths()["state"]
         for name in ("current", "last-block.conf"):
             (state / name).unlink(missing_ok=True)
+        if not quiet:
+            backend = boot_backend() or "unknown"
+            note(f"unsupported boot backend: {backend}")
+            note("OmaBoot themes Limine only; there is no limine.conf-style theme to clear here.")
         return 0
 
     if not limine.is_file():

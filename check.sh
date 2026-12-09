@@ -171,6 +171,10 @@ grep -q "unsupported boot backend" /tmp/omaboot-unsupported.err && pass "unsuppo
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend leaves limine.conf untouched" || bad "unsupported backend leaves limine.conf untouched"
 PATH="$fakebin:$PATH" "$here/bin/omaboot" clear --quiet >/tmp/omaboot-unsupported-clear.out 2>/tmp/omaboot-unsupported-clear.err
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend clear is no-op" || bad "unsupported backend clear is no-op"
+PATH="$fakebin:$PATH" "$here/bin/omaboot" clear >/tmp/omaboot-unsupported-clear-msg.out 2>/tmp/omaboot-unsupported-clear-msg.err
+grep -q "unsupported boot backend" /tmp/omaboot-unsupported-clear-msg.err \
+  && pass "unsupported backend clear explains no-op" \
+  || bad "unsupported backend clear explains no-op"
 
 # restore limine context for final clear test
 export OMABOOT_LIMINE_CONF="$tmp/limine-bare.conf"
