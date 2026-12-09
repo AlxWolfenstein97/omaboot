@@ -97,7 +97,6 @@ Hero at the top is the same chrome on **Hackerman**. The real shot above is the
 current Limine layout (`linux-omarchy`, Snapshots, **EFI fallback**) on
 **Tokyo Night**; the mockup traces that silhouette from `colors.toml`.
 
-
 ## Marketplace consent (hooks & Appearance menu)
 
 Installing the plugin only drops the code. Appearance menu rows and theme-set hooks
@@ -151,13 +150,10 @@ Optional OCD wipe of the notes themselves:
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.chroma/tools/wipe-all-family.sh --purge-tombstones
 ```
 
-
 Interactive `./install.sh` still asks [Y/n] if you prefer. Quiet shell restarts
 only restore what you already armed. `./uninstall.sh --yes` is a full wipe for
 that plugin (same teardown family wipe runs); without `--yes` you get TTY
 prompts for optional package drops.
-
-
 
 ## Install
 
@@ -177,7 +173,6 @@ Or from an existing checkout:
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/install.sh
 omarchy plugin enable io.github.alxwolfenstein97.omaboot
 ```
-
 
 ## How it works
 
@@ -233,19 +228,6 @@ Omarchy `plugin remove` never runs `uninstall.sh` (dir delete only) — always
 
 ```sh
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/uninstall.sh --yes
-```
-
-## Omarchy 4.6 smoke test
-
-```sh
-omarchy plugin add https://github.com/AlxWolfenstein97/omaboot.git --enable
-# Appearance → Extenders → Boot appears without a shell restart; carousel tiles warm (needs python-pillow)
-# Pick a loud theme; confirm the surface updates (reboot → Limine matches; uninstall restores Omarchy Tokyo Night)
-# plugin add alone + reboot → quiet restores wiring only; run install.sh / arm-all for deps/hooks
-# Parallel install.sh: shared Pillow flock; siblings only ask for their own missing pkgs
-# ./uninstall.sh → this TTY: omaboot clear → Tokyo Night + optional itemized pkg drop
-# Skip pkg prompts (n) + disable → reinstall → uninstall again → answer y if you want drops
-# If another package still depends on a pulled dep, pkg drop may fail and leave it installed (fine)
 ```
 
 ## Limits, honestly
