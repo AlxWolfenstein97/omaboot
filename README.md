@@ -29,6 +29,12 @@ The second line asks before it adds a Boot Menu entry to your Appearance menu. I
 Pillow (`python-pillow`, which draws the picker's pictures) isn't installed
 yet, it offers to install that too. Add `--yes` to answer yes to everything.
 
+On a machine without Limine, OmaBoot still installs, so you can look. Every
+picture then carries a band saying which boot menu the machine has instead.
+Pick one anyway and it tells you why it can't, changes nothing, and ends as a
+failure; there's no option to force it. The pictures stay Limine-shaped, since
+that's what OmaBoot would make.
+
 On systemd-boot, [OmaVT](https://github.com/AlxWolfenstein97/omavt) is the
 one to look at: it colors the text console, which every machine has.
 
@@ -146,6 +152,13 @@ OmaBoot has applied a theme, and in the repo's pictures
 five snapshots open (dated from when the installed Omarchy version arrived,
 read from pacman), `EFI fallback` and the version, so a published picture
 never shows anyone's own menu.
+
+When `omarchy-boot-backend` reports anything but `limine`, `boot_warning`
+adds a full-width band in the theme's red color slot between the menu and
+the color blocks, naming the boot menu the machine has. The picker's side
+stripes land on it, so every tile shows it. `OMABOOT_SAMPLE_MENU=1` leaves it
+out. A pick there exits 1 with the reason; the quiet path (`--quiet`) exits
+0 silently, so nothing complains on every theme switch.
 
 | Real Limine in QEMU, Tokyo Night | OmaBoot's picture, Tokyo Night |
 | --- | --- |

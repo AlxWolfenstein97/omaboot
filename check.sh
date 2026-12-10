@@ -193,8 +193,16 @@ cat >"$fakebin/omarchy-boot-backend" <<'FAKE'
 if [[ "${1:-}" == "--managed" ]]; then echo "systemd-boot"; else echo "systemd-boot"; fi
 FAKE
 chmod +x "$fakebin/omarchy-boot-backend"
-PATH="$fakebin:$PATH" "$here/bin/omaboot" set fixture --quiet >/tmp/omaboot-unsupported.out 2>/tmp/omaboot-unsupported.err
-grep -q "unsupported boot backend" /tmp/omaboot-unsupported.err && pass "unsupported backend prints clear message" || bad "unsupported backend prints clear message"
+PATH="$fakebin:$PATH" "$here/bin/omaboot" set fixture --quiet >/dev/null 2>&1 \
+  && pass "unsupported backend stays quiet in quiet mode" || bad "unsupported backend stays quiet in quiet mode"
+if PATH="$fakebin:$PATH" "$here/bin/omaboot" set fixture >/tmp/omaboot-unsupported.out 2>/tmp/omaboot-unsupported.err; then
+  bad "unsupported backend refuses a pick"
+else
+  grep -q "told you so: this machine starts with systemd-boot" /tmp/omaboot-unsupported.err \
+    && pass "unsupported backend tells you why" || bad "unsupported backend tells you why"
+fi
+PATH="$fakebin:$PATH" python3 -c "import sys; sys.path.insert(0, '$here/lib'); import omaboot; sys.exit(0 if 'systemd-boot' in (omaboot.boot_warning() or '') else 1)" \
+  && pass "pictures warn without Limine" || bad "pictures warn without Limine"
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend leaves limine.conf untouched" || bad "unsupported backend leaves limine.conf untouched"
 PATH="$fakebin:$PATH" "$here/bin/omaboot" clear --quiet >/tmp/omaboot-unsupported-clear.out 2>/tmp/omaboot-unsupported-clear.err
 cmp -s "$tmp/limine-systemdboot.conf" "$tmp/limine-systemdboot.orig" && pass "unsupported backend clear is no-op" || bad "unsupported backend clear is no-op"

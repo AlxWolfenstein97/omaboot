@@ -543,7 +543,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "8"
+MOCKUP_LAYOUT_VERSION = "9"
 
 
 def omarchy_pkg_version() -> str:
@@ -601,6 +601,7 @@ def _preview_fingerprint(slug: str, branding: str, *, ver: str | None = None) ->
         f"|brand:{branding}"
         f"|ver:{ver or omarchy_pkg_version()}"
         f"|menu:{_input_token(boot_menu_cache()) if your_boot_menu() else 'sample'}"
+        f"|warn:{boot_warning() or ''}"
     )
 
 
@@ -768,6 +769,20 @@ def render_mockup(
     ver_w, _ = _text_size(draw, ver, f_help)
     draw.text(((w - ver_w) // 2, h - 70), ver, font=f_help, fill=version_ink)
 
+    warning = boot_warning()
+    if warning:
+        # A full-width band in the theme's red slot, in the gap between the
+        # menu and the color blocks (without Limine the menu is always the
+        # sample, which ends above it). The picker's side stripes land on it
+        # too, so every tile says it before you pick.
+        red = normal[1] if len(normal) > 1 else (200, 40, 40)
+        f_warn = try_font(28)
+        f_warn_sm = try_font(20)
+        band_top, band_h = 566, 98
+        draw.rectangle((0, band_top, w, band_top + band_h), fill=red)
+        centered(band_top + 14, warning, f_warn, bg)
+        centered(band_top + 60, "Pick one anyway and OmaBoot tells you why", f_warn_sm, bg)
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, format="PNG", compress_level=3)
     return dest
@@ -867,6 +882,25 @@ def limine_conf_present(path: Path | None = None) -> bool:
     return parent.is_dir() and not os.access(parent, os.X_OK)
 
 
+BOOT_BACKEND_NAMES = {"systemd-boot": "systemd-boot", "none": "no boot menu Omarchy knows", "unknown": "a boot menu Omarchy can't name"}
+
+
+def boot_warning() -> str | None:
+    """The line the pictures carry when this machine doesn't boot Limine."""
+    if os.environ.get("OMABOOT_SAMPLE_MENU") == "1":
+        return None
+    backend = _boot_backend_cached()
+    if backend == "limine":
+        return None
+    name = BOOT_BACKEND_NAMES.get(backend, backend)
+    return f"Not on this machine: it starts with {name}, not Limine"
+
+
+@lru_cache(maxsize=1)
+def _boot_backend_cached() -> str:
+    return boot_backend()
+
+
 def limine_supported_reason() -> tuple[bool, str]:
     backend = boot_backend()
     limine = limine_conf_path()
@@ -892,9 +926,13 @@ def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
         if backend == "limine":
             note(f"can't theme Limine: {reason}")
             return 1
-        note(f"unsupported boot backend: {backend}")
-        note("OmaBoot themes Limine only. systemd-boot doesn't use a limine.conf-style theme file, so there's nothing safe to patch here.")
-        return 0
+        if quiet:
+            return 0
+        name = BOOT_BACKEND_NAMES.get(backend, backend)
+        note(f"told you so: this machine starts with {name}, not Limine.")
+        note(f"{name} has no menu colors to set, so OmaBoot can't do anything here, and there's no way to force it.")
+        note("Nothing was changed. On a machine that starts with Limine (older installs, BIOS machines, Intel Macs), this works.")
+        return 1
 
     palette = palette_from_theme(slug)
     existing = read_limine_conf()
