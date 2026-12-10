@@ -366,7 +366,85 @@ def read_limine_conf() -> str:
     if result.returncode != 0:
         err = (result.stderr or result.stdout or "").strip() or f"exit {result.returncode}"
         raise RuntimeError(f"failed to read {path}: {err}")
+    save_boot_menu(result.stdout)
     return result.stdout
+
+
+# ------------------------------------------------------------ your boot menu
+# The picker draws your own boot menu, as Limine shows it when you press a key
+# during boot: folders open or closed as limine.conf says, the first row
+# selected, its first comment at the bottom. /boot is root-only, so OmaBoot
+# keeps a small copy (titles and first comments only, never paths or
+# machine ids) whenever it reads the file with your password. Repo pictures
+# use the sample (OMABOOT_SAMPLE_MENU=1), so nobody's own menu is published.
+BOOT_MENU_MAX_ROWS = 11
+
+
+def parse_boot_menu(text: str) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        m = re.match(r"^(/+)(\+?)(.*)$", line)
+        if m:
+            entries.append({
+                "depth": len(m.group(1)), "open": bool(m.group(2)),
+                "title": m.group(3).strip()[:60], "comment": "", "boots": False,
+            })
+            continue
+        if not entries:
+            continue
+        key, _, value = line.partition(":")
+        key = key.strip().lower()
+        if key == "comment" and not entries[-1]["comment"]:
+            value = value.strip()
+            if "=" not in value:  # skip machine-id=… style tags
+                entries[-1]["comment"] = value[:60]
+        elif key == "protocol":
+            entries[-1]["boots"] = True
+    return entries
+
+
+def boot_menu_cache() -> Path:
+    return paths()["cache"] / "boot-menu.json"
+
+
+def save_boot_menu(text: str) -> None:
+    try:
+        entries = parse_boot_menu(text)
+        if entries:
+            omakit.atomic_write(boot_menu_cache(), json.dumps(entries) + "\n")
+    except Exception:  # noqa: BLE001 - a picture cache must never break apply
+        pass
+
+
+def your_boot_menu() -> list[dict[str, Any]] | None:
+    if os.environ.get("OMABOOT_SAMPLE_MENU") == "1":
+        return None
+    path = limine_conf_path()
+    try:
+        if path.is_file() and os.access(path, os.R_OK):
+            return parse_boot_menu(path.read_text(encoding="utf-8")) or None
+        return json.loads(boot_menu_cache().read_text(encoding="utf-8")) or None
+    except (OSError, ValueError):
+        return None
+
+
+def boot_menu_rows(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows Limine shows at start: children of closed folders hidden."""
+    rows: list[dict[str, Any]] = []
+    closed_below: int | None = None
+    for i, e in enumerate(entries):
+        depth = e["depth"]
+        if closed_below is not None:
+            if depth > closed_below:
+                continue
+            closed_below = None
+        nxt = entries[i + 1]["depth"] if i + 1 < len(entries) else 0
+        folder = nxt > depth and not e.get("boots")
+        rows.append({**e, "folder": folder})
+        if folder and not e["open"]:
+            closed_below = depth
+    return rows
 
 
 def write_limine_conf(content: str) -> None:
@@ -465,7 +543,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "7"
+MOCKUP_LAYOUT_VERSION = "8"
 
 
 def omarchy_pkg_version() -> str:
@@ -522,6 +600,7 @@ def _preview_fingerprint(slug: str, branding: str, *, ver: str | None = None) ->
         f"|colors:{_input_token(colors)}"
         f"|brand:{branding}"
         f"|ver:{ver or omarchy_pkg_version()}"
+        f"|menu:{_input_token(boot_menu_cache()) if your_boot_menu() else 'sample'}"
     )
 
 
@@ -613,7 +692,18 @@ def render_mockup(
     y = 56
     centered(y, branding, f_brand, brand)
     y += 52
-    for pairs in ([("ARROWS", "Select"), ("ENTER", "Expand")], [("S", "Firmware Setup"), ("B", "Blank Entry")]):
+    yours = your_boot_menu()
+    rows_live = boot_menu_rows(yours) if yours else []
+    if rows_live:
+        first = rows_live[0]
+        enter = ("Collapse" if first["open"] else "Expand") if first["folder"] else "Boot"
+        second = [("B", "Blank Entry")]
+        if Path("/sys/firmware/efi").exists():
+            second.insert(0, ("S", "Firmware Setup"))
+        help_rows = ([("ARROWS", "Select"), ("ENTER", enter)], second)
+    else:
+        help_rows = ([("ARROWS", "Select"), ("ENTER", "Expand")], [("S", "Firmware Setup"), ("B", "Blank Entry")])
+    for pairs in help_rows:
         parts = [(key, help_ink) for key, _ in pairs]
         total = sum(draw.textlength(k + " " + l + "   ", font=f_help) for k, l in pairs) - draw.textlength("   ", font=f_help)
         x = (w - total) / 2
@@ -635,6 +725,20 @@ def render_mockup(
         ],
         ("EFI fallback", False),
     ]
+    if rows_live:
+        lines = []
+        for index, row in enumerate(rows_live):
+            indent = "  " * (row["depth"] - 1)
+            if row["folder"]:
+                text = f"{indent}[{'-' if row['open'] else '+'}] {row['title']}"
+            elif row["depth"] > 1:
+                text = f"{indent}-> {row['title']}"
+            else:
+                text = row["title"]
+            lines.append((text, index == 0))
+        if len(lines) > BOOT_MENU_MAX_ROWS:
+            lines = lines[: BOOT_MENU_MAX_ROWS - 1] + [("  …", False)]
+        ver = rows_live[0]["comment"] or ver
     line_h = 38
     tree_w = max(_text_size(draw, t, f_menu)[0] for t, _ in lines)
     tx = (w - tree_w) // 2

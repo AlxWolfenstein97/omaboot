@@ -36,7 +36,10 @@ one to look at: it colors the text console, which every machine has.
 
 1. Open **Appearance > Extenders > Boot Menu**. It's the same image picker as
    Theme and Background, with one picture of the boot menu per installed
-   theme.
+   theme. The pictures show your own boot menu once OmaBoot has applied a
+   theme (until then, a sample): your entries, folders open or closed as
+   they are at start, and the first row selected, as Limine shows it when
+   you press a key during boot.
 2. Pick one. A terminal opens and asks for your password, because the boot
    menu's settings live in `/boot`.
 3. Reboot to see it.
@@ -100,7 +103,8 @@ longer story of the family.
   uninstaller.
 - **No theme-set hook.** Changing `/boot` needs a password, so it never
   happens behind your back.
-- **Picker pictures** in `~/.cache/omarchy/omaboot/previews/`.
+- **Picker pictures** in `~/.cache/omarchy/omaboot/previews/`, and the
+  saved copy of your boot menu's titles in `boot-menu.json` next to them.
 
 On any backend but Limine (as `omarchy-boot-backend` reports it), `set` and
 `clear` change nothing. OmaBoot edits color lines only and rebuilds nothing,
@@ -124,17 +128,32 @@ Limine has no way to render off-screen, and theme authors aren't asked for
 boot screenshots. Instead a clean capture of current Omarchy Limine in QEMU
 ([`reference-limine-tokyo-night.png`](reference-limine-tokyo-night.png)) fixed
 the layout, and Pillow redraws it for every theme: the branding, help line,
-the `linux-omarchy` tree with its snapshots (dated from when the installed
-Omarchy version arrived, read from pacman), one selected row in inverse,
-`EFI fallback` and the version. It's centered as on the real screen, with
-`term_palette` and `term_palette_bright` as two rows of blocks below it.
+the entry tree with one selected row in inverse, and the line at the bottom,
+centered as on the real screen, with `term_palette` and
+`term_palette_bright` as two rows of blocks below it.
+
+The entry tree is your own. `/boot/limine.conf` can only be read as root, so
+whenever OmaBoot reads it with your password (to apply or clear colors), it
+keeps a small copy in `~/.cache/omarchy/omaboot/boot-menu.json`: each entry's
+title, depth, whether a folder starts open (`/+`), whether it boots, and its
+first comment. Paths, command lines and the `machine-id=` comment are never
+kept. The picture then shows what Limine shows when you press a key during
+boot: closed folders' contents hidden, the first row selected, its first
+comment at the bottom, and `S Firmware Setup` only on a UEFI machine. That
+was checked against the real menu on a Limine test VM, with snapshots. Until
+OmaBoot has applied a theme, and in the repo's pictures
+(`OMABOOT_SAMPLE_MENU=1`), you see the sample: the `linux-omarchy` tree with
+five snapshots open (dated from when the installed Omarchy version arrived,
+read from pacman), `EFI fallback` and the version, so a published picture
+never shows anyone's own menu.
 
 | Real Limine in QEMU, Tokyo Night | OmaBoot's picture, Tokyo Night |
 | --- | --- |
 | ![Real Omarchy Limine on Tokyo Night](reference-limine-tokyo-night.png) | ![OmaBoot's drawing of the same menu](preview-tokyo-night.png) |
 
-Pictures render in parallel and skip themes whose `colors.toml` hasn't
-changed. Stock themes made for other hardware are left out, as in
+Pictures render in parallel and skip themes whose `colors.toml` and saved
+menu haven't changed. Snapshots made after the last apply show up after the
+next one. Stock themes made for other hardware are left out, as in
 `omarchy theme list`.
 
 ### Setup, consent and removal

@@ -292,6 +292,35 @@ if command -v omarchy >/dev/null 2>&1; then
   fi
 fi
 
+# Your boot menu: rows as Limine shows them at start, no machine ids kept.
+menu_out=$(python3 - "$here/lib" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import omaboot as o
+conf = """timeout: 1
+/+Omarchy
+comment: Omarchy
+comment: machine-id=0000 order-priority=50
+  //linux-omarchy
+  comment: Kernel version: 7.3.6-17-omarchy
+  protocol: linux
+     //Snapshots
+     comment: 2 snapshots
+     ///2 | 2026-12-10 21:09:30
+     ////linux-omarchy
+     protocol: linux
+/Windows
+protocol: efi
+"""
+e = o.parse_boot_menu(conf)
+rows = [(r["title"], r["folder"], r["open"]) for r in o.boot_menu_rows(e)]
+print(rows == [("Omarchy", True, True), ("linux-omarchy", False, False),
+               ("Snapshots", True, False), ("Windows", False, False)])
+print(all("machine-id" not in x["comment"] for x in e) and e[0]["comment"] == "Omarchy")
+PY
+)
+[[ $menu_out == $'True\nTrue' ]] && pass "reads your boot menu" || bad "reads your boot menu"
+
 if (( fail )); then
   echo "omaboot check: FAILED"
   exit 1
