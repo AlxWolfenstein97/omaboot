@@ -36,7 +36,7 @@ making *another* theme is more worth it. Longer origin / stop-line:
 We are **not** putting WYSIWYG screenshots in themes. Themes stay palette-only;
 OmaBoot draws the chrome itself. True pixel-identical boot art would need QEMU /
 reboot loops or per-theme bitmaps — that narrows the scope we refuse to narrow.
-Plymouth has its own stock theme path; Limine boot does not ship per-theme art in Omarchy, so we draw from the palette against a single Limine layout.
+Omarchy 4.6 already themes its own boot splash; the Limine menu before it gets no per-theme colors, so we draw from the palette against a single Limine layout.
 
 ### Why a picker (and no theme-set hook)?
 
@@ -48,8 +48,8 @@ OmaCursor / OmaVT.
 
 ## What you get
 
-- **Appearance → Extenders → Boot** in the Omarchy menu — same image-picker flow as other Omarchy Appearance screens (
-  Theme / Background.
+- **Appearance → Extenders → Boot** in the Omarchy menu — the same image
+  picker Omarchy uses for Theme and Background.
 - **Live theme discovery** — every Omarchy theme with a `colors.toml` under
   `~/.config/omarchy/themes` or `$OMARCHY_PATH/themes`. Stock themes built for
   other hardware are hidden, matching `omarchy theme list`.
@@ -179,9 +179,8 @@ omarchy plugin enable io.github.alxwolfenstein97.omaboot
 
 1. `bin/omaboot-switcher` renders PNG mockups into
    `~/.cache/omarchy/omaboot/previews/`, then opens `omarchy-menu-images`.
-2. On selection, the menu launches Omarchy’s floating terminal running `omaboot-set`
-   which opens a floating terminal for sudo and patches
-   `/boot/limine.conf`. Install / uninstall / arm-all / wipe use the same TTY.
+2. On selection, the menu launches Omarchy’s floating terminal running
+   `omaboot-set`, which asks for sudo and patches `/boot/limine.conf`.
 3. Color keys (`term_*`, `backdrop`, branding/help colors) live inside the
    managed block. Everything else in the file is preserved.
 
