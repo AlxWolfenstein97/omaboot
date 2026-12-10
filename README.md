@@ -95,7 +95,7 @@ longer story of the family.
 - **The Appearance menu entry**, between `// omaboot:start` markers. Picking
   runs `omaboot-set` in Omarchy's floating terminal, where `sudo` asks for
   your password. Install keeps the Extenders in one order (`Cursor`, `OBS`,
-  `Boot`, `VT`, `HUD`, `LibreOffice`) under a shared lock, and removes
+  `Boot`, `TTYColors`, `MangoHud`, `LibreOffice`) under a shared lock, and removes
   leftover rows of siblings whose folder was deleted without their
   uninstaller.
 - **No theme-set hook.** Changing `/boot` needs a password, so it never
