@@ -197,6 +197,43 @@ def darken(color: str, amount: float) -> str:
     return mix(color, "#000000", amount)
 
 
+def _theme_color_tool() -> str | None:
+    found = shutil.which("omarchy-theme-color")
+    if found:
+        return found
+    for base in (os.environ.get("OMARCHY_PATH"), "/usr/share/omarchy"):
+        if base and (Path(base) / "bin" / "omarchy-theme-color").is_file():
+            return str(Path(base) / "bin" / "omarchy-theme-color")
+    return None
+
+
+def resolved_colors(path: Path) -> dict[str, str]:
+    """colors.toml resolved the way Omarchy's terminal templates see it.
+
+    omarchy-theme-color fills in shades a theme leaves out (bright_foreground,
+    bright_red, ...) with Omarchy's own cascade, so the console gets exactly
+    the colors Omarchy's terminals get. Raw values are the fallback when the
+    tool is missing.
+    """
+    raw = read_colors_toml(path)
+    tool = _theme_color_tool()
+    if not tool:
+        return raw
+    try:
+        out = subprocess.run([tool, "--file", str(path), "--all"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return raw
+    if out.returncode != 0:
+        return raw
+    resolved = dict(raw)
+    for line in out.stdout.splitlines():
+        key, _, value = line.partition("\t")
+        if key and value:
+            resolved[key.strip()] = value.strip()
+    return resolved
+
+
 def read_colors_toml(path: Path) -> dict[str, str]:
     data: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -294,7 +331,7 @@ def palette_from_theme(slug: str) -> dict[str, Any]:
     if directory is None:
         raise FileNotFoundError(f"theme not found or missing colors.toml: {slug}")
 
-    raw = read_colors_toml(directory / "colors.toml")
+    raw = resolved_colors(directory / "colors.toml")
 
     background = parse_hex(raw.get("background", ""), "#1a1b26")
     dark_background = parse_hex(raw.get("dark_background", ""), darken(background, 0.2))
@@ -324,10 +361,13 @@ def palette_from_theme(slug: str) -> dict[str, Any]:
     # Branding tint: prefer green when the theme ships one, else accent.
     brand = green if raw.get("green") else accent
 
+    # Both rows are Omarchy's terminal colors (color0..color15), so the boot
+    # menu, the console and the terminal agree; slot 0 is the background, as
+    # in Omarchy's terminals and catppuccin/limine.
     term_palette = ";".join(
         bare_hex(c)
         for c in (
-            dark_background,
+            background,
             red,
             green,
             yellow,
@@ -597,7 +637,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "3"
+MOCKUP_LAYOUT_VERSION = "4"
 
 
 def _input_token(path: Path | None) -> str:

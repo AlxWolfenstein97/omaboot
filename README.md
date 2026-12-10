@@ -247,6 +247,15 @@ Omarchy `plugin remove` never runs `uninstall.sh` (dir delete only) — always
 bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/check.sh
 ```
 
+`tests/parity.py` checks the colors against three references: for every stock
+theme, the two Limine palette rows equal Omarchy's terminal colors (color0 to
+color15), so boot menu, console and terminal agree; the menu colors (branding,
+help, backgrounds, foregrounds) equal Omarchy's own stock boot menu; and the
+Catppuccin themes equal the official [catppuccin/limine](https://github.com/catppuccin/limine)
+themes, except where Omarchy's own menu chooses differently (green branding
+instead of the accent, and the lighter background for the bright background).
+CI runs it on every push.
+
 ## Credits
 
 - **Layout reference:** [`reference-limine-tokyo-night.png`](reference-limine-tokyo-night.png)

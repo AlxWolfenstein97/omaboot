@@ -12,8 +12,21 @@ bad()  { printf 'FAIL %s\n' "$1"; fail=1; }
 [[ -f $here/manifest.json ]] || bad "manifest.json missing"
 [[ -f $here/lib/omaboot.py ]] || bad "lib/omaboot.py missing"
 
+# Real Omarchy, saved before the fixtures below replace OMARCHY_PATH.
+real_omarchy="${OMARCHY_PATH:-/usr/share/omarchy}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+
+if [[ -x $real_omarchy/bin/omarchy-theme-color && -f $real_omarchy/default/limine/limine.conf ]]; then
+  if out=$(python3 "$here/tests/parity.py" "$real_omarchy" "$here/lib" "$tmp/parity" 2>&1); then
+    pass "boot palette matches Omarchy's terminals, stock menu and catppuccin/limine ($(grep -c '^ok' <<<"$out") checks)"
+  else
+    grep '^FAIL' <<<"$out" || printf '%s\n' "$out" | tail -5
+    bad "boot palette parity"
+  fi
+else
+  printf 'skip boot palette parity (no Omarchy at %s)\n' "$real_omarchy"
+fi
 mkdir -p "$tmp/themes/fixture" "$tmp/state" "$tmp/cache" \
   "$tmp/.config/omarchy/themes" "$tmp/.config/omarchy/extensions" \
   "$tmp/.local/state/omarchy/current"
