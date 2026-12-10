@@ -468,3 +468,100 @@ def prewarm_picker_cache(preview_root: Path) -> None:
             )
         except OSError:
             pass
+
+
+# --------------------------------------------------------------------------
+# Desktop framing for picker mockups, after Omarchy 4.6.1's own theme
+# previews: windows on the theme's wallpaper, with Hyprland's gap and a
+# 2 px border in the theme's active-border color.
+
+WALLPAPER_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def first_wallpaper(directory: Path | None) -> Path | None:
+    """The theme's first still wallpaper, the one Omarchy shows first."""
+    folder = (directory / "backgrounds") if directory else None
+    if not folder or not folder.is_dir():
+        return None
+    for path in sorted(folder.iterdir()):
+        if path.suffix.lower() in WALLPAPER_SUFFIXES and path.is_file():
+            return path
+    return None
+
+
+def active_border_colors(directory: Path | None, fallback: str = "#888888") -> list[tuple[int, int, int]]:
+    """Hyprland's active-border colors for a theme, as Omarchy picks them:
+    hyprland_active_border (one color or a gradient), else accent."""
+    colors: dict[str, str] = {}
+    if directory and (directory / "colors.toml").is_file():
+        try:
+            colors = read_colors_toml(directory / "colors.toml")
+        except (OSError, ValueError):
+            colors = {}
+    raw = str(colors.get("hyprland_active_border") or "")
+    found = re.findall(r"rgba?\(\s*([0-9a-fA-F]{6})[0-9a-fA-F]{0,2}\s*\)", raw)
+    found += re.findall(r"#([0-9a-fA-F]{6})\b", raw) if not found else []
+    if found:
+        return [hex_to_rgb("#" + value) for value in found]
+    accent = colors.get("accent") or fallback
+    return [hex_to_rgb(parse_hex(accent, fallback))]
+
+
+def cover(image, box_w: int, box_h: int):
+    """Scale and center-crop an image to fill box_w × box_h."""
+    from PIL import Image
+
+    image = image.convert("RGB")
+    scale = max(box_w / image.width, box_h / image.height)
+    resized = image.resize(
+        (max(1, int(image.width * scale + 0.5)), max(1, int(image.height * scale + 0.5))),
+        Image.Resampling.LANCZOS,
+    )
+    left = (resized.width - box_w) // 2
+    top = (resized.height - box_h) // 2
+    return resized.crop((left, top, left + box_w, top + box_h))
+
+
+def paint_wallpaper(img, wallpaper: Path | None, fill: tuple[int, int, int]) -> bool:
+    """Fill img with the wallpaper (or a flat color). True if one was used."""
+    from PIL import Image
+
+    if wallpaper is not None:
+        try:
+            with Image.open(wallpaper) as source:
+                source.draft("RGB", (img.width * 2, img.height * 2))
+                img.paste(cover(source, img.width, img.height), (0, 0))
+                return True
+        except (OSError, ValueError):
+            pass
+    img.paste(fill, (0, 0, img.width, img.height))
+    return False
+
+
+def window_border(img, box: tuple[int, int, int, int], colors: list[tuple[int, int, int]], width: int = 2) -> None:
+    """Hyprland-style border just outside box; a gradient runs at 45°."""
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = box
+    if len(colors) < 2:
+        for k in range(width):
+            draw.rectangle((x0 - 1 - k, y0 - 1 - k, x1 + 1 + k, y1 + 1 + k), outline=colors[0] if colors else (136, 136, 136))
+        return
+    span = max(1, (x1 - x0) + (y1 - y0))
+
+    def color_at(x: int, y: int) -> tuple[int, int, int]:
+        t = min(1.0, max(0.0, ((x - x0) + (y - y0)) / span)) * (len(colors) - 1)
+        i = min(int(t), len(colors) - 2)
+        f = t - i
+        a, b = colors[i], colors[i + 1]
+        return tuple(int(a[c] + (b[c] - a[c]) * f) for c in range(3))  # type: ignore[return-value]
+
+    for k in range(width):
+        left, top, right, bottom = x0 - 1 - k, y0 - 1 - k, x1 + 1 + k, y1 + 1 + k
+        for x in range(left, right + 1, 2):
+            draw.line((x, top, x + 1, top), fill=color_at(x, top))
+            draw.line((x, bottom, x + 1, bottom), fill=color_at(x, bottom))
+        for y in range(top, bottom + 1, 2):
+            draw.line((left, y, left, y + 1), fill=color_at(left, y))
+            draw.line((right, y, right, y + 1), fill=color_at(right, y))
