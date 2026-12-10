@@ -310,9 +310,9 @@ def _strip_managed_outside_block(text: str) -> str:
     for line in text.splitlines(keepends=True):
         if _is_managed_assignment(line):
             continue
-        # Drop the stock "Terminal colors (...)" comment that only describes
-        # the palette we just removed — leave every other comment alone.
-        if re.match(r"^#\s*Terminal colors\b", line.strip()):
+        # Drop the stock "Terminal colors (...)" and "Text colors" comments that
+        # only describe the palette we just removed — leave every other comment.
+        if re.match(r"^#\s*(Terminal|Text) colors\b", line.strip()):
             continue
         out.append(line)
     return "".join(out)
@@ -884,6 +884,89 @@ def _insert_before_entries(existing: str, stanza: str) -> str:
     return "".join(parts)
 
 
+def omarchy_default_conf() -> str:
+    path = omarchy_path() / "default" / "limine" / "limine.conf"
+    try:
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+    except OSError:
+        return ""
+
+
+# Comments older OmaBoot versions wrote on clear; never worth keeping.
+_OLD_CLEAR_COMMENTS = (
+    "# Terminal colors (Tokyo Night palette — Omarchy default)",
+    "# Restored by omaboot clear / uninstall (not an omaboot managed block).",
+)
+
+
+def _setting_key(line: str) -> str | None:
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#") or ":" not in stripped:
+        return None
+    return stripped.split(":", 1)[0].strip().lower()
+
+
+def restore_stock_header(cleaned: str, template: str) -> str | None:
+    """Rebuild the settings above the boot entries in Omarchy's stock layout.
+
+    Walks Omarchy's own default limine.conf line by line: its color lines and
+    comments come back exactly where a fresh install has them, and each other
+    setting keeps the user's line (a changed timeout stays changed; one the
+    user deleted stays deleted). Settings and comments the template doesn't
+    have follow the template's last such setting, in their original order.
+    On an untouched install the result is byte-identical to stock.
+    """
+    if not template.strip():
+        return None
+    lines = cleaned.splitlines(keepends=True)
+    split = next((i for i, ln in enumerate(lines) if ENTRY_LINE_RE.match(ln)), len(lines))
+    head, entries = lines[:split], lines[split:]
+
+    tmpl = [ln if ln.endswith("\n") else ln + "\n" for ln in template.splitlines(keepends=True)]
+    tmpl_lines = {ln.rstrip() for ln in tmpl}
+
+    tmpl_keys = {k for k in (_setting_key(ln) for ln in tmpl) if k}
+    user_by_key: dict[str, str] = {}
+    # The user's own settings and comments, each kept after the stock setting
+    # it followed (None: before any stock setting).
+    extras: dict[str | None, list[str]] = {}
+    anchor: str | None = None
+    for raw in head:
+        ln = raw if raw.endswith("\n") else raw + "\n"
+        key = _setting_key(ln)
+        if key in MANAGED_KEYS:
+            continue
+        if key is not None and key in tmpl_keys:
+            user_by_key.setdefault(key, ln)
+            anchor = key
+        elif key is not None or (
+            ln.strip() and ln.rstrip() not in tmpl_lines and ln.rstrip() not in _OLD_CLEAR_COMMENTS
+        ):
+            extras.setdefault(anchor, []).append(ln)
+
+    out: list[str] = []
+    leading = extras.pop(None, [])
+    for ln in tmpl:
+        key = _setting_key(ln)
+        if key is not None and leading:
+            out.extend(leading)
+            leading = []
+        if key is None or key in MANAGED_KEYS:
+            out.append(ln)
+            continue
+        if key in user_by_key:
+            out.append(user_by_key[key])
+            out.extend(extras.pop(key, []))
+        # else: the user removed this stock setting; leave it out.
+    out.extend(leading)
+    for rest in extras.values():  # anchors the template doesn't have
+        out.extend(rest)
+
+    # limine-entry-tool appends entries straight after Omarchy's template, so
+    # the template's own trailing spacing is the stock spacing.
+    return "".join(out) + "".join(entries).lstrip("\n")
+
+
 def clear_limine_colors(*, quiet: bool = False, dry_run: bool = False) -> int:
     """Strip omaboot markers and restore Omarchy default (Tokyo Night) colors.
 
@@ -915,9 +998,12 @@ def clear_limine_colors(*, quiet: bool = False, dry_run: bool = False) -> int:
     has_block = BLOCK_START in existing
     has_loose = any(_is_managed_assignment(ln) for ln in existing.splitlines())
     cleaned = _strip_managed_outside_block(existing) if (has_block or has_loose) else existing
-    stanza = omarchy_default_color_stanza()
-    restored = _insert_before_entries(cleaned, stanza) if stanza else cleaned
-    restored = re.sub(r"\n{3,}", "\n\n", restored)
+    restored = restore_stock_header(cleaned, omarchy_default_conf())
+    if restored is None:
+        # No Omarchy template to follow: put the stock colors back as one group.
+        stanza = omarchy_default_color_stanza()
+        restored = _insert_before_entries(cleaned, stanza) if stanza else cleaned
+        restored = re.sub(r"\n{3,}", "\n\n", restored)
     if not restored.endswith("\n"):
         restored += "\n"
     if dry_run:

@@ -228,6 +228,47 @@ grep -q 'term_background: 1a1b26' "$tmp/limine-bare.conf" && pass "clear restore
 grep -q 'custom_flag=1' "$tmp/limine-bare.conf" && pass "clear kept cmdline" || bad "clear kept cmdline"
 grep -q 'interface_branding: Custom Box' "$tmp/limine-bare.conf" && pass "clear kept branding text" || bad "clear kept branding text"
 
+# Byte-exact restore: a stock limine.conf is Omarchy's template with
+# limine-entry-tool's entries appended straight after it. set then clear must
+# give back exactly that file (checked on a real Limine VM, Omarchy 4.6.1).
+entries='/+Omarchy
+  //linux-omarchy
+  protocol: linux
+  cmdline: root=/dev/mapper/root quiet splash
+'
+{ cat "$tmp/omarchy/default/limine/limine.conf"; printf '%s' "$entries"; } >"$tmp/limine-stock.conf"
+export OMABOOT_LIMINE_CONF="$tmp/limine-roundtrip.conf"
+cp "$tmp/limine-stock.conf" "$OMABOOT_LIMINE_CONF"
+"$here/bin/omaboot" set fixture --quiet && "$here/bin/omaboot" clear --quiet
+cmp -s "$tmp/limine-stock.conf" "$OMABOOT_LIMINE_CONF" \
+  && pass "set then clear gives back stock limine.conf byte for byte" \
+  || bad "set then clear gives back stock limine.conf byte for byte"
+
+# The user's own header changes survive: a different timeout, an extra
+# setting with its comment, in place.
+sed 's/^timeout: .*/timeout: 5/' "$tmp/limine-stock.conf" >"$tmp/limine-custom.conf"
+if grep -q '^timeout:' "$tmp/limine-custom.conf"; then
+  sed -i '/^timeout:/a # mine\nwallpaper_style: centered' "$tmp/limine-custom.conf"
+else
+  sed -i '1i timeout: 5\n# mine\nwallpaper_style: centered' "$tmp/limine-custom.conf"
+fi
+cp "$tmp/limine-custom.conf" "$OMABOOT_LIMINE_CONF"
+"$here/bin/omaboot" set fixture --quiet && "$here/bin/omaboot" clear --quiet
+cmp -s "$tmp/limine-custom.conf" "$OMABOOT_LIMINE_CONF" \
+  && pass "set then clear keeps the user's own header settings in place" \
+  || bad "set then clear keeps the user's own header settings in place"
+
+# A file left by an older clear (stock colors lumped under OmaBoot's comment)
+# is put back in Omarchy's layout.
+{ grep -v -E '^(interface_(branding|help)_colou?r|interface_help_colou?r_bright|term_|backdrop)' "$tmp/omarchy/default/limine/limine.conf" || true
+  printf '# Terminal colors (Tokyo Night palette — Omarchy default)\n# Restored by omaboot clear / uninstall (not an omaboot managed block).\n'
+  grep -E '^(interface_(branding|help)_color|term_|backdrop)' "$tmp/omarchy/default/limine/limine.conf"
+  printf '\n%s' "$entries"; } >"$OMABOOT_LIMINE_CONF"
+"$here/bin/omaboot" clear --quiet
+cmp -s "$tmp/limine-stock.conf" "$OMABOOT_LIMINE_CONF" \
+  && pass "clear repairs an older clear's layout" \
+  || bad "clear repairs an older clear's layout"
+
 # Hardware-only stock theme gate: Omarchy hides built-ins for other machines
 # (anduril-bluechip is ARM-only). The pickers must not offer it on x86 while
 # still keeping a user-installed theme that carries the same hardware file.
