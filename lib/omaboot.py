@@ -682,57 +682,10 @@ def generate_preview(
 
 
 def bust_image_picker_cache(preview_root: Path) -> None:
-    """Invalidate omarchy-menu-images rows/thumbnails for our preview dir."""
-    try:
-        os.utime(preview_root, None)
-    except OSError:
-        pass
-
-    cache_dir = Path(
-        os.environ.get(
-            "OMABOOT_IMAGE_SELECTOR_CACHE",
-            home() / ".cache/omarchy/image-selector",
-        )
+    omakit.bust_image_picker_cache(
+        preview_root,
+        Path(os.environ.get("OMABOOT_IMAGE_SELECTOR_CACHE", home() / ".cache/omarchy/image-selector")),
     )
-    if not cache_dir.is_dir():
-        return
-
-    needle = str(preview_root.resolve())
-    for path in cache_dir.iterdir():
-        name = path.name
-        if not (
-            name.endswith(".rows")
-            or name.endswith(".signature")
-            or name.endswith(".fast-signature")
-            or name.endswith(".rows.lock")
-        ):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        if needle in text or str(preview_root) in text:
-            path.unlink(missing_ok=True)
-
-    index = cache_dir / "index.tsv"
-    if index.is_file():
-        try:
-            lines = index.read_text(encoding="utf-8", errors="ignore").splitlines()
-        except OSError:
-            lines = []
-        kept: list[str] = []
-        for line in lines:
-            parts = line.split("\t")
-            if parts and (needle in parts[0] or str(preview_root) in parts[0]):
-                if len(parts) >= 3:
-                    (cache_dir / f"{parts[2]}.jpg").unlink(missing_ok=True)
-                    (cache_dir / f"{parts[2]}.jpg.lock").unlink(missing_ok=True)
-                continue
-            kept.append(line)
-        try:
-            atomic_write(index, ("\n".join(kept) + ("\n" if kept else "")))
-        except OSError:
-            pass
 
 
 def _preload_render() -> None:
