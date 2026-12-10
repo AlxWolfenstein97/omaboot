@@ -465,7 +465,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "4"
+MOCKUP_LAYOUT_VERSION = "5"
 
 
 def omarchy_pkg_version() -> str:
@@ -473,7 +473,7 @@ def omarchy_pkg_version() -> str:
     cached = getattr(omarchy_pkg_version, "_cached", None)
     if cached is not None:
         return cached
-    ver = "4.0.3-1"
+    ver = "4.6.1-1"
     try:
         out = subprocess.check_output(
             ["pacman", "-Q", "omarchy"],
@@ -487,6 +487,31 @@ def omarchy_pkg_version() -> str:
         pass
     omarchy_pkg_version._cached = ver  # type: ignore[attr-defined]
     return ver
+
+
+def snapshot_stamps(ver: str, count: int = 5) -> list[str]:
+    """Snapshot times for the mockup, newest first, ending when this Omarchy
+    version was installed, so the dates line up with the version footer.
+
+    An update snapshots just before it runs, so the newest snapshot sits at the
+    install time and the older ones a little earlier, the way limine-snapper-sync
+    lists them. Falls back to now when pacman's record can't be read.
+    """
+    from datetime import datetime, timedelta
+
+    when = None
+    try:
+        desc = Path(f"/var/lib/pacman/local/omarchy-{ver}/desc").read_text()
+        lines = desc.splitlines()
+        stamp = lines[lines.index("%INSTALLDATE%") + 1]
+        when = datetime.fromtimestamp(int(stamp))
+    except (OSError, ValueError, IndexError):
+        when = datetime.now()
+    offsets = [0, 13, 25, 40, 3990]
+    return [
+        (when - timedelta(seconds=offsets[i % len(offsets)])).strftime("%Y-%m-%d %H:%M:%S")
+        for i in range(count)
+    ]
 
 
 def _preview_fingerprint(slug: str, branding: str, *, ver: str | None = None) -> str:
@@ -617,11 +642,10 @@ def render_mockup(
         ("[-] Omarchy", False),
         ("  -> linux-omarchy", False),
         ("  [-] Snapshots", False),
-        ("    [+] 5 | 2026-09-16 16:16:13", False),
-        ("    [+] 4 | 2026-09-16 16:16:00", True),
-        ("    [+] 3 | 2026-09-16 16:15:48", False),
-        ("    [+] 2 | 2026-09-16 16:15:33", False),
-        ("    [+] 1 | 2026-09-16 15:09:43", False),
+        *[
+            (f"    [+] {5 - i} | {stamp}", i == 1)
+            for i, stamp in enumerate(snapshot_stamps(ver))
+        ],
         ("EFI fallback", False),
     ]
     line_widths = [_text_size(draw, text, font_menu)[0] for text, _ in lines]
