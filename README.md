@@ -30,7 +30,7 @@ making *another* theme is more worth it. Longer origin / stop-line:
 | Zero extra assets | No per-theme Limine art. Colors come from `colors.toml` alone. |
 | Extreme compatibility | Stock + user + foreign themes all appear in the picker automatically. |
 | True Theme Vibe | Mockups use **current** Limine's menu and your theme's colors. Still **not** a framebuffer capture. |
-| Carousel-safe | Mockups are 1536×864. Real Limine centers its menu; the picture moves it left so the picker's side stripes show the 16 terminal colors instead of sliced text. |
+| Carousel-safe | Mockups are 1536×864, with everything inside the part the slanted picker card keeps. The menu stays centered like real Limine, with the 16 terminal colors as blocks below it. |
 | Snappy pickers | Mockups warm in parallel across CPU cores and **skip tiles whose `colors.toml` / branding / layout haven’t changed** — reopen is near-instant. |
 
 We are **not** putting WYSIWYG screenshots in themes. Themes stay palette-only;
@@ -54,8 +54,8 @@ OmaCursor / OmaVT.
   `~/.config/omarchy/themes` or `$OMARCHY_PATH/themes`. Stock themes built for
   other hardware are hidden, matching `omarchy theme list`.
 - **Mockups** — Limine's menu (branding, help, the snapshot tree with one
-  entry selected) on the left, the 16 terminal colors OmaBoot writes down the
-  middle, and the `limine.conf` color lines it writes on the right.
+  entry selected), centered as on the real screen, with the 16 terminal
+  colors OmaBoot writes as two rows of blocks below it.
 - **Safe patch** — one `### omaboot:start` … `### omaboot:end` block in
   `/boot/limine.conf`. Appended once if missing; replaced as a whole when you
   change themes. Boot entries, timeout, branding *text*, and any custom cmdline
@@ -79,10 +79,9 @@ a joke — still not pixel-identical UEFI output, but the *vibe* is there.
    `-> linux-omarchy` / Snapshots tree, `[+] N | timestamp` rows (dated from
    when the installed Omarchy version arrived), inverse selection,
    `EFI fallback`, the version stamp.
-3. Lay it out for the picker rather than centered like real Limine: the menu
-   on the left, `term_palette` and `term_palette_bright` as swatches in the
-   middle where the picker's side stripes land, and the color lines OmaBoot
-   writes into `limine.conf` on the right.
+3. Keep it centered like real Limine, and add what the real screen doesn't
+   show: `term_palette` and `term_palette_bright` as two rows of blocks below
+   the menu, so each theme reads at a glance.
 4. Recolor from every installed theme's `colors.toml`. Themes stay
    palette-only; the plugin owns the art.
 
@@ -100,7 +99,7 @@ captures instead.
 
 The picture at the top is the same layout on **Hackerman**. The real shot
 above is current Limine (`linux-omarchy`, Snapshots, **EFI fallback**) on
-**Tokyo Night**; the mockup uses the same menu and colors, moved aside.
+**Tokyo Night**; the mockup uses the same menu and colors, plus the color blocks.
 
 ## Marketplace consent (hooks & Appearance menu)
 

@@ -465,7 +465,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "6"
+MOCKUP_LAYOUT_VERSION = "7"
 
 
 def omarchy_pkg_version() -> str:
@@ -579,15 +579,13 @@ def render_mockup(
     branding: str = "Omarchy Bootloader",
     version: str | None = None,
 ) -> Path:
-    """Limine's menu in the theme's colors, laid out for the image picker.
+    """Limine's menu in the theme's colors, centered like the real screen.
 
-    Left: Limine's branding, help rows and the Omarchy entry tree with its
-    snapshots, inverse selection on one. Middle: the 16 terminal colors
-    OmaBoot writes (term_palette and term_palette_bright) as swatches, where
-    the picker's side stripes land, so no text is sliced there. Right: the
-    color lines OmaBoot writes into limine.conf, and the version stamp.
-    Real Limine centers its menu; this picture trades that for a picker that
-    reads well. Not a framebuffer capture.
+    Branding, help rows and the Omarchy entry tree with its snapshots, one
+    selected, as current Limine draws them. Below, with room around them, the
+    16 terminal colors OmaBoot writes (term_palette, term_palette_bright) as
+    two rows of blocks, which the real screen doesn't show, so the theme
+    reads at a glance. Not a framebuffer capture.
     """
     w, h = size
     limine = palette["limine"]
@@ -605,23 +603,28 @@ def render_mockup(
     draw = ImageDraw.Draw(img)
     f_brand = try_font(30)
     f_help = try_font(20)
-    f_menu = try_font(24)
-    f_conf = try_font(18)
+    f_menu = try_font(26)
 
-    # Left column: x 140 to 590, inside the card and clear of the band.
-    lx = 140
-    y = 72
-    draw.text((lx, y), branding, font=f_brand, fill=brand)
-    y += 54
+    def centered(y: int, text: str, font, fill) -> None:
+        tw, _ = _text_size(draw, text, font)
+        draw.text(((w - tw) // 2, y), text, font=font, fill=fill)
+
+    # Header, centered like real Limine.
+    y = 56
+    centered(y, branding, f_brand, brand)
+    y += 52
     for pairs in ([("ARROWS", "Select"), ("ENTER", "Expand")], [("S", "Firmware Setup"), ("B", "Blank Entry")]):
-        x = lx
+        parts = [(key, help_ink) for key, _ in pairs]
+        total = sum(draw.textlength(k + " " + l + "   ", font=f_help) for k, l in pairs) - draw.textlength("   ", font=f_help)
+        x = (w - total) / 2
         for key, label in pairs:
             draw.text((x, y), key, font=f_help, fill=help_ink)
-            x += int(draw.textlength(key + " ", font=f_help))
+            x += draw.textlength(key + " ", font=f_help)
             draw.text((x, y), label, font=f_help, fill=fg)
-            x += int(draw.textlength(label + "   ", font=f_help))
+            x += draw.textlength(label + "   ", font=f_help)
         y += 30
 
+    # The entry tree, centered as a block like real Limine.
     lines: list[tuple[str, bool]] = [
         ("[-] Omarchy", False),
         ("  -> linux-omarchy", False),
@@ -633,50 +636,33 @@ def render_mockup(
         ("EFI fallback", False),
     ]
     line_h = 38
-    y = max(y + 70, (h - line_h * len(lines)) // 2 + 30)
+    tree_w = max(_text_size(draw, t, f_menu)[0] for t, _ in lines)
+    tx = (w - tree_w) // 2
+    y = 212
     for text, selected in lines:
         tw, th = _text_size(draw, text, f_menu)
         if selected:
-            draw.rectangle((lx - 6, y - 4, lx + tw + 6, y + th + 6), fill=fg)
-            draw.text((lx, y), text, font=f_menu, fill=bg)
+            draw.rectangle((tx - 6, y - 4, tx + tw + 6, y + th + 6), fill=fg)
+            draw.text((tx, y), text, font=f_menu, fill=bg)
         else:
-            draw.text((lx, y), text, font=f_menu, fill=fg)
+            draw.text((tx, y), text, font=f_menu, fill=fg)
         y += line_h
 
-    # Middle band: term_palette and term_palette_bright as two swatch columns.
-    band_left, band_right = 620, 916
-    top, bottom = 72, h - 72
-    cell_h = (bottom - top) // 8
-    col_w = (band_right - band_left - 12) // 2
-    for row in range(8):
-        y0 = top + row * cell_h
-        for col, colors in enumerate((normal, bright)):
-            if row < len(colors):
-                x0 = band_left + col * (col_w + 12)
-                draw.rectangle((x0, y0 + 4, x0 + col_w, y0 + cell_h - 4), fill=colors[row], outline=bright[0] if bright else fg, width=2)
-
-    # Right column: the limine.conf color lines OmaBoot writes.
-    rx = 950
-    y = 72
-    draw.text((rx, y), "/boot/limine.conf", font=f_help, fill=brand)
-    y += 44
-    keys = (
-        "term_background", "term_foreground", "term_background_bright",
-        "interface_branding_color", "interface_help_color", "backdrop",
-    )
-    for key in keys:
-        if key not in limine:
-            continue
-        value = limine[key]
-        draw.text((rx, y), key + ":", font=f_conf, fill=fg)
-        y += 26
-        swatch = hexrgb(value)
-        draw.rectangle((rx + 16, y + 3, rx + 34, y + 21), fill=swatch, outline=fg)
-        draw.text((rx + 44, y), value, font=f_conf, fill=help_ink)
-        y += 36
+    # Not on the real screen: the 16 terminal colors OmaBoot writes
+    # (term_palette, then term_palette_bright), as two rows of blocks with
+    # room around them, so the theme reads at a glance.
+    block_w, block_h, gap = 138, 34, 10
+    row_w = 8 * block_w + 7 * gap
+    bx0 = (w - row_w) // 2
+    by = h - 190
+    for colors in (normal, bright):
+        for i, color in enumerate(colors[:8]):
+            x0 = bx0 + i * (block_w + gap)
+            draw.rectangle((x0, by, x0 + block_w, by + block_h), fill=color, outline=bright[0] if bright else fg, width=2)
+        by += block_h + gap
 
     ver_w, _ = _text_size(draw, ver, f_help)
-    draw.text((1396 - ver_w, h - 72), ver, font=f_help, fill=version_ink)
+    draw.text(((w - ver_w) // 2, h - 70), ver, font=f_help, fill=version_ink)
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, format="PNG", compress_level=3)
