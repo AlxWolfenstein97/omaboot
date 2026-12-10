@@ -746,11 +746,26 @@ def boot_backend() -> str:
     return (result.stdout or "").strip() or "unknown"
 
 
+def limine_conf_present(path: Path | None = None) -> bool:
+    """Whether limine.conf exists, as far as this user can tell.
+
+    Omarchy mounts /boot root-only, so an unprivileged stat of
+    /boot/limine.conf fails and ``is_file()`` says False even on a Limine
+    machine. When the folder can't be looked into, trust the boot backend
+    (a Limine install always has one) and let the sudo read decide.
+    """
+    path = path or limine_conf_path()
+    if path.is_file():
+        return True
+    parent = path.parent
+    return parent.is_dir() and not os.access(parent, os.X_OK)
+
+
 def limine_supported_reason() -> tuple[bool, str]:
     backend = boot_backend()
     limine = limine_conf_path()
     if backend == "limine":
-        if limine.is_file():
+        if limine_conf_present(limine):
             return True, "limine backend active"
         return False, f"limine backend active but {limine} not found"
     if backend in {"systemd-boot", "none", "unknown", ""}:
@@ -765,9 +780,12 @@ def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
         note(f"theme not found: {slug}")
         return 1
 
-    supported, _reason = limine_supported_reason()
+    supported, reason = limine_supported_reason()
     if not supported:
         backend = boot_backend() or "unknown"
+        if backend == "limine":
+            note(f"can't theme Limine: {reason}")
+            return 1
         note(f"unsupported boot backend: {backend}")
         note("OmaBoot themes Limine only. systemd-boot doesn't use a limine.conf-style theme file, so there's nothing safe to patch here.")
         return 0
@@ -885,7 +903,7 @@ def clear_limine_colors(*, quiet: bool = False, dry_run: bool = False) -> int:
             note("OmaBoot themes Limine only; there is no limine.conf-style theme to clear here.")
         return 0
 
-    if not limine.is_file():
+    if not limine_conf_present(limine):
         state = paths()["state"]
         for name in ("current", "last-block.conf"):
             (state / name).unlink(missing_ok=True)

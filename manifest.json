@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.omaboot",
   "name": "OmaBoot",
-  "version": "1.1.18",
+  "version": "1.1.19",
   "author": "AlxWolfenstein97",
   "license": "MIT",
   "description": "Appearance \u2192 Extenders \u2192 Boot: preview and apply Omarchy theme colors to Limine (Limine-managed systems).",

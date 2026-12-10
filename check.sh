@@ -104,6 +104,20 @@ FAKE
 chmod +x "$fakebin/omarchy-boot-backend"
 export PATH="$fakebin:$PATH"
 
+# Omarchy mounts /boot root-only: an unprivileged stat of limine.conf fails, and a
+# Limine machine must still count as supported (found on a real Limine VM).
+locked="$tmp/locked-boot"
+mkdir -p "$locked"; printf 'timeout: 1\n' >"$locked/limine.conf"; chmod 000 "$locked"
+if OMABOOT_LIMINE_CONF="$locked/limine.conf" PYTHONPATH="$here/lib" python3 -c '
+import sys, omaboot
+ok, reason = omaboot.limine_supported_reason()
+sys.exit(0 if ok and omaboot.limine_conf_present() else 1)'; then
+  pass "limine supported when /boot is root-only"
+else
+  bad "limine supported when /boot is root-only"
+fi
+chmod 700 "$locked"
+
 if "$here/bin/omaboot" list | grep -qx fixture; then
   pass "list discovers fixture"
 else
