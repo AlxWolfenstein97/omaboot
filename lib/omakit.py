@@ -32,6 +32,7 @@ STYLE_EXTENDER_BLOCKS = (
     "omaboot",
     "omavt",
     "omahud",
+    "omaoffice",
 )
 
 
@@ -232,6 +233,45 @@ def current_omarchy_slug(theme_name_file: Path) -> str | None:
     if theme_name_file.is_file():
         return slugify(theme_name_file.read_text(encoding="utf-8").strip())
     return None
+
+
+# --------------------------------------------------------------------------- pin
+# Theme mixing, the same for every picker extender. A plugin follows the
+# desktop theme until you pick (or `set`) a different one: then it is pinned
+# and desktop switches leave it alone. Picking the desktop's own theme, or
+# `<plugin> follow`, unpins it. The pin is one line in <state>/pin.
+
+
+def read_pin(state: Path) -> str | None:
+    try:
+        slug = (state / "pin").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return slug or None
+
+
+def clear_pin(state: Path) -> None:
+    (state / "pin").unlink(missing_ok=True)
+
+
+def record_pick(state: Path, slug: str, desktop: str | None) -> bool:
+    """Remember an explicit pick. Returns True when it pins."""
+    if desktop and slug == desktop:
+        clear_pin(state)
+        return False
+    atomic_write(state / "pin", slug + "\n")
+    return True
+
+
+def sync_slug(state: Path, desktop: str | None, available) -> str | None:
+    """The theme a theme-set sync should apply: the pin if it still exists,
+    else the desktop theme. A pin whose theme was removed is dropped."""
+    pin = read_pin(state)
+    if pin:
+        if available(pin):
+            return pin
+        clear_pin(state)
+    return desktop
 
 
 # --------------------------------------------------------------------------- files
