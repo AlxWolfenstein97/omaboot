@@ -465,7 +465,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "5"
+MOCKUP_LAYOUT_VERSION = "6"
 
 
 def omarchy_pkg_version() -> str:
@@ -579,65 +579,49 @@ def render_mockup(
     branding: str = "Omarchy Bootloader",
     version: str | None = None,
 ) -> Path:
-    """Limine-like boot chrome from palette (current Omarchy 4 / Limine 12 layout).
+    """Limine's menu in the theme's colors, laid out for the image picker.
 
-    Dead-centered: branding, help under the title, snapshot tree with
-    ``N | timestamp`` rows, inverse selection, version footer. Not a framebuffer
-    capture — Limine has no headless renderer. Layout tracked from a QEMU
-    Tokyo Night capture of current Omarchy Limine (older Manual shot was 2.x/3.x).
+    Left: Limine's branding, help rows and the Omarchy entry tree with its
+    snapshots, inverse selection on one. Middle: the 16 terminal colors
+    OmaBoot writes (term_palette and term_palette_bright) as swatches, where
+    the picker's side stripes land, so no text is sliced there. Right: the
+    color lines OmaBoot writes into limine.conf, and the version stamp.
+    Real Limine centers its menu; this picture trades that for a picker that
+    reads well. Not a framebuffer capture.
     """
     w, h = size
-    bg = palette["background"]
-    brand = palette["brand"]
-    fg = palette["bright_foreground"]
-    version_ink = palette.get("cyan", palette["accent"])
+    limine = palette["limine"]
+    hexrgb = lambda value: hex_to_rgb("#" + value.lstrip("#"))  # noqa: E731
+    bg = hexrgb(limine["term_background"])
+    fg = hexrgb(limine["term_foreground"])
+    brand = hexrgb(limine["interface_branding_color"])
+    help_ink = hexrgb(limine["interface_help_color"])
+    normal = [hexrgb(c) for c in limine["term_palette"].split(";")]
+    bright = [hexrgb(c) for c in limine["term_palette_bright"].split(";")]
+    version_ink = normal[6] if len(normal) > 6 else fg
     ver = version or omarchy_pkg_version()
 
-    bg_rgb = hex_to_rgb(bg)
-    brand_rgb = hex_to_rgb(brand)
-    fg_rgb = hex_to_rgb(fg)
-    version_rgb = hex_to_rgb(version_ink)
-    # Limine reverse-video selection: bright fg block, dark ink.
-    sel_bg_rgb = fg_rgb
-    sel_fg_rgb = bg_rgb
-
-    img = Image.new("RGB", size, bg_rgb)
+    img = Image.new("RGB", size, bg)
     draw = ImageDraw.Draw(img)
+    f_brand = try_font(30)
+    f_help = try_font(20)
+    f_menu = try_font(24)
+    f_conf = try_font(18)
 
-    font_help = try_font(20)
-    font_brand = try_font(28)
-    font_menu = try_font(24)
-    font_ver = try_font(18)
+    # Left column: x 140 to 590, inside the card and clear of the band.
+    lx = 140
+    y = 72
+    draw.text((lx, y), branding, font=f_brand, fill=brand)
+    y += 54
+    for pairs in ([("ARROWS", "Select"), ("ENTER", "Expand")], [("S", "Firmware Setup"), ("B", "Blank Entry")]):
+        x = lx
+        for key, label in pairs:
+            draw.text((x, y), key, font=f_help, fill=help_ink)
+            x += int(draw.textlength(key + " ", font=f_help))
+            draw.text((x, y), label, font=f_help, fill=fg)
+            x += int(draw.textlength(label + "   ", font=f_help))
+        y += 30
 
-    # --- Header cluster (centered): branding, then two help rows ---
-    brand_w, brand_h = _text_size(draw, branding, font_brand)
-    header_top = 64
-    draw.text(((w - brand_w) // 2, header_top), branding, font=font_brand, fill=brand_rgb)
-
-    help1_y = header_top + brand_h + 18
-    _center_help_row(
-        draw,
-        help1_y,
-        [("ARROWS", "Select"), ("ENTER", "Expand")],
-        font_help,
-        brand_rgb,
-        fg_rgb,
-        w,
-    )
-    help2_y = help1_y + 28
-    _center_help_row(
-        draw,
-        help2_y,
-        [("S", "Firmware Setup"), ("B", "Blank Entry")],
-        font_help,
-        brand_rgb,
-        fg_rgb,
-        w,
-    )
-
-    # --- Centered tree (current Limine + limine-snapper-sync naming) ---
-    # linux-omarchy kernel entry, snapshots (often populate a few seconds after
-    # boot), then EFI fallback as a sibling of the Omarchy folder.
     lines: list[tuple[str, bool]] = [
         ("[-] Omarchy", False),
         ("  -> linux-omarchy", False),
@@ -648,35 +632,51 @@ def render_mockup(
         ],
         ("EFI fallback", False),
     ]
-    line_widths = [_text_size(draw, text, font_menu)[0] for text, _ in lines]
-    tree_w = max(line_widths)
-    tree_x = (w - tree_w) // 2
-
-    line_h = 32
-    tree_h = line_h * len(lines)
-    content_top = help2_y + 48
-    content_bottom = h - 64
-    tree_y = content_top + max(0, (content_bottom - content_top - tree_h) // 2)
-
-    for index, (text, selected) in enumerate(lines):
-        y = tree_y + index * line_h
-        tw, th = _text_size(draw, text, font_menu)
+    line_h = 38
+    y = max(y + 70, (h - line_h * len(lines)) // 2 + 30)
+    for text, selected in lines:
+        tw, th = _text_size(draw, text, f_menu)
         if selected:
-            pad_x, pad_y = 6, 3
-            box = (
-                tree_x - pad_x,
-                y - pad_y,
-                tree_x + tw + pad_x,
-                y + th + pad_y,
-            )
-            draw.rectangle(box, fill=sel_bg_rgb)
-            draw.text((tree_x, y), text, font=font_menu, fill=sel_fg_rgb)
+            draw.rectangle((lx - 6, y - 4, lx + tw + 6, y + th + 6), fill=fg)
+            draw.text((lx, y), text, font=f_menu, fill=bg)
         else:
-            draw.text((tree_x, y), text, font=font_menu, fill=fg_rgb)
+            draw.text((lx, y), text, font=f_menu, fill=fg)
+        y += line_h
 
-    # Version stamp — bottom-center (Omarchy package version on current Limine).
-    ver_w, _ = _text_size(draw, ver, font_ver)
-    draw.text(((w - ver_w) // 2, h - 48), ver, font=font_ver, fill=version_rgb)
+    # Middle band: term_palette and term_palette_bright as two swatch columns.
+    band_left, band_right = 620, 916
+    top, bottom = 72, h - 72
+    cell_h = (bottom - top) // 8
+    col_w = (band_right - band_left - 12) // 2
+    for row in range(8):
+        y0 = top + row * cell_h
+        for col, colors in enumerate((normal, bright)):
+            if row < len(colors):
+                x0 = band_left + col * (col_w + 12)
+                draw.rectangle((x0, y0 + 4, x0 + col_w, y0 + cell_h - 4), fill=colors[row], outline=bright[0] if bright else fg, width=2)
+
+    # Right column: the limine.conf color lines OmaBoot writes.
+    rx = 950
+    y = 72
+    draw.text((rx, y), "/boot/limine.conf", font=f_help, fill=brand)
+    y += 44
+    keys = (
+        "term_background", "term_foreground", "term_background_bright",
+        "interface_branding_color", "interface_help_color", "backdrop",
+    )
+    for key in keys:
+        if key not in limine:
+            continue
+        value = limine[key]
+        draw.text((rx, y), key + ":", font=f_conf, fill=fg)
+        y += 26
+        swatch = hexrgb(value)
+        draw.rectangle((rx + 16, y + 3, rx + 34, y + 21), fill=swatch, outline=fg)
+        draw.text((rx + 44, y), value, font=f_conf, fill=help_ink)
+        y += 36
+
+    ver_w, _ = _text_size(draw, ver, f_help)
+    draw.text((1396 - ver_w, h - 72), ver, font=f_help, fill=version_ink)
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, format="PNG", compress_level=3)

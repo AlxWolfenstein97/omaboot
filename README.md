@@ -29,8 +29,8 @@ making *another* theme is more worth it. Longer origin / stop-line:
 |------|----------------------|
 | Zero extra assets | No per-theme Limine art. Colors come from `colors.toml` alone. |
 | Extreme compatibility | Stock + user + foreign themes all appear in the picker automatically. |
-| True Theme Vibe | Mockups track **current** Limine chrome + your theme’s hex — **much closer**, if not identical, to what those colors look like on bare metal. Still **not** a framebuffer capture. |
-| Carousel-safe | Mockups are 1536×864 (menu-images thumbnail size). Current Limine is dead-centered, so the 768×475 tile crop mostly shaves empty sides. |
+| True Theme Vibe | Mockups use **current** Limine's menu and your theme's colors. Still **not** a framebuffer capture. |
+| Carousel-safe | Mockups are 1536×864. Real Limine centers its menu; the picture moves it left so the picker's side stripes show the 16 terminal colors instead of sliced text. |
 | Snappy pickers | Mockups warm in parallel across CPU cores and **skip tiles whose `colors.toml` / branding / layout haven’t changed** — reopen is near-instant. |
 
 We are **not** putting WYSIWYG screenshots in themes. Themes stay palette-only;
@@ -53,9 +53,9 @@ OmaCursor / OmaVT.
 - **Live theme discovery** — every Omarchy theme with a `colors.toml` under
   `~/.config/omarchy/themes` or `$OMARCHY_PATH/themes`. Stock themes built for
   other hardware are hidden, matching `omarchy theme list`.
-- **Mockups** — current Limine chrome (centered branding + help, snapshot tree
-  with `N | timestamp`, inverse selection, version footer) colored from that
-  theme’s palette.
+- **Mockups** — Limine's menu (branding, help, the snapshot tree with one
+  entry selected) on the left, the 16 terminal colors OmaBoot writes down the
+  middle, and the `limine.conf` color lines it writes on the right.
 - **Safe patch** — one `### omaboot:start` … `### omaboot:end` block in
   `/boot/limine.conf`. Appended once if missing; replaced as a whole when you
   change themes. Boot entries, timeout, branding *text*, and any custom cmdline
@@ -75,12 +75,16 @@ a joke — still not pixel-identical UEFI output, but the *vibe* is there.
 1. Grab a clean **current** Omarchy Limine screen in QEMU (crop the gray
    letterbox), on a real palette — Snapshots populated after a moment,
    `linux-omarchy` entry, **EFI fallback** sibling, selection on a snapshot row.
-2. Trace that chrome in Pillow: centered branding, help under the title,
-   `-> linux-omarchy` / Snapshots tree, `[+] N | timestamp` rows, inverse
-   selection, `EFI fallback`, package version footer. Dead-centered so the
-   Appearance carousel crop barely matters.
-3. Recolor the same silhouette from every installed theme’s `colors.toml`.
-   Themes stay palette-only; the plugin owns the art.
+2. Trace that chrome in Pillow: branding, help rows, the
+   `-> linux-omarchy` / Snapshots tree, `[+] N | timestamp` rows (dated from
+   when the installed Omarchy version arrived), inverse selection,
+   `EFI fallback`, the version stamp.
+3. Lay it out for the picker rather than centered like real Limine: the menu
+   on the left, `term_palette` and `term_palette_bright` as swatches in the
+   middle where the picker's side stripes land, and the color lines OmaBoot
+   writes into `limine.conf` on the right.
+4. Recolor from every installed theme's `colors.toml`. Themes stay
+   palette-only; the plugin owns the art.
 
 The [System snapshots](https://omarchy.org/manual/system-snapshots/) page of the
 [Official Omarchy Manual](https://omarchy.org/manual/) still shows a Tokyo Night
@@ -94,9 +98,9 @@ captures instead.
 | --- | --- |
 | ![Real Omarchy Limine — Tokyo Night QEMU reference with linux-omarchy, Snapshots, EFI fallback](reference-limine-tokyo-night.png) | ![OmaBoot mockup — same layout, Tokyo Night from colors.toml](preview-tokyo-night.png) |
 
-Hero at the top is the same chrome on **Hackerman**. The real shot above is the
-current Limine layout (`linux-omarchy`, Snapshots, **EFI fallback**) on
-**Tokyo Night**; the mockup traces that silhouette from `colors.toml`.
+The picture at the top is the same layout on **Hackerman**. The real shot
+above is current Limine (`linux-omarchy`, Snapshots, **EFI fallback**) on
+**Tokyo Night**; the mockup uses the same menu and colors, moved aside.
 
 ## Marketplace consent (hooks & Appearance menu)
 
