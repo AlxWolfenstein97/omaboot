@@ -931,7 +931,7 @@ def set_theme(slug: str, *, quiet: bool = False, dry_run: bool = False) -> int:
         name = BOOT_BACKEND_NAMES.get(backend, backend)
         note(f"told you so: this machine starts with {name}, not Limine.")
         note(f"{name} has no menu colors to set, so OmaBoot can't do anything here, and there's no way to force it.")
-        note("Nothing was changed. On a machine that starts with Limine (older installs, BIOS machines, Intel Macs), this works.")
+        note("Nothing was changed. On a machine that starts with Limine (older installs, BIOS machines, Intel Macs, installs alongside Windows), this works.")
         return 1
 
     palette = palette_from_theme(slug)
