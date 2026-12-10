@@ -17,8 +17,7 @@ see which one you have, run:
 omarchy boot backend
 ```
 
-If it says `limine`, add OmaBoot. It's on the [Omarchy plugin marketplace](https://plugins.omarchy.org/plugin.html?id=io.github.alxwolfenstein97.omaboot)
-as a manual setup. Paste this into a terminal:
+If it says `limine`, add OmaBoot by pasting this into a terminal:
 
 ```bash
 omarchy plugin add https://github.com/AlxWolfenstein97/omaboot.git --enable
