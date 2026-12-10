@@ -279,7 +279,7 @@ def render_block(palette: dict[str, Any]) -> str:
         BLOCK_START,
         f"# Omarchy boot palette — managed by omaboot ({PLUGIN_ID})",
         f"# theme: {palette['slug']}",
-        "# Edit via Appearance → Extenders → Boot. Everything outside this block is left alone.",
+        "# Edit via Appearance → Extenders → Boot Menu. Everything outside this block is left alone.",
     ]
     for key in WRITE_KEYS:
         lines.append(f"{key}: {palette['limine'][key]}")
@@ -1046,9 +1046,9 @@ def install_menu_entry() -> None:
             "appearance.extenders.boot",
             {
                 "icon": "󰣆",
-                "label": "Boot",
-                "aliases": ["boot", "limine", "bootloader"],
-                "description": "Preview Omarchy palettes on a Limine mockup and patch /boot/limine.conf colors (sudo)",
+                "label": "Boot Menu",
+                "aliases": ["boot", "boot menu", "limine", "bootloader"],
+                "description": "Color the Limine boot menu from any Omarchy theme (asks for your password)",
                 "action": menu_action(),
             },
         )
@@ -1199,8 +1199,8 @@ def build_parser() -> argparse.ArgumentParser:
     clear.set_defaults(func=cmd_clear)
 
     sub.add_parser("switcher", help="Open image picker; print chosen slug").set_defaults(func=cmd_switcher)
-    sub.add_parser("install-menu", help="Add Appearance → Extenders → Boot").set_defaults(func=cmd_install_menu)
-    sub.add_parser("uninstall-menu", help="Remove Appearance → Extenders → Boot").set_defaults(func=cmd_uninstall_menu)
+    sub.add_parser("install-menu", help="Add Appearance → Extenders → Boot Menu").set_defaults(func=cmd_install_menu)
+    sub.add_parser("uninstall-menu", help="Remove Appearance → Extenders → Boot Menu").set_defaults(func=cmd_uninstall_menu)
 
     return parser
 

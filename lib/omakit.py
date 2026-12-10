@@ -26,13 +26,17 @@ HEX_RE = re.compile(r"^#?[0-9A-Fa-f]{6}$")
 EXTENDER_PARENT = '  "appearance.extenders": {"icon": "\U000f03d8", "label": "Extenders"},'
 
 # File order of the plugins' Appearance → Extenders menu blocks.
+# Appearance > Extenders order. Downstairs first, in the order you meet them
+# when the machine starts (Boot Menu, then Console); then the desktop by how
+# often people open the app (OBS Studio, Office, Game Overlay); Pointer last,
+# since it's seldom used on Omarchy, but should look right when it is.
 STYLE_EXTENDER_BLOCKS = (
-    "omacursor",
-    "omaobs",
     "omaboot",
     "omavt",
-    "omahud",
+    "omaobs",
     "omaoffice",
+    "omahud",
+    "omacursor",
 )
 
 

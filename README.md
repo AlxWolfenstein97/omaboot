@@ -25,7 +25,7 @@ omarchy plugin add https://github.com/AlxWolfenstein97/omaboot.git --enable
 ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/install.sh
 ```
 
-The second line asks before it adds a Boot entry to your Appearance menu. If
+The second line asks before it adds a Boot Menu entry to your Appearance menu. If
 Pillow (`python-pillow`, which draws the picker's pictures) isn't installed
 yet, it offers to install that too. Add `--yes` to answer yes to everything.
 
@@ -34,7 +34,7 @@ one to look at: it colors the text console, which every machine has.
 
 ## Use it
 
-1. Open **Appearance > Extenders > Boot**. It's the same image picker as
+1. Open **Appearance > Extenders > Boot Menu**. It's the same image picker as
    Theme and Background, with one picture of the boot menu per installed
    theme.
 2. Pick one. A terminal opens and asks for your password, because the boot
@@ -94,8 +94,8 @@ longer story of the family.
   plain grays.
 - **The Appearance menu entry**, between `// omaboot:start` markers. Picking
   runs `omaboot-set` in Omarchy's floating terminal, where `sudo` asks for
-  your password. Install keeps the Extenders in one order (`Cursor`, `OBS`,
-  `Boot`, `TTYColors`, `MangoHud`, `LibreOffice`) under a shared lock, and removes
+  your password. Install keeps the Extenders in one order (`Boot Menu`, `Console`, `OBS Studio`, `Office`, `Game Overlay`,
+  `Pointer`; [Chroma's README](https://github.com/AlxWolfenstein97/chroma#the-extenders-menu) says why) under a shared lock, and removes
   leftover rows of siblings whose folder was deleted without their
   uninstaller.
 - **No theme-set hook.** Changing `/boot` needs a password, so it never
