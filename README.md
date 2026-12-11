@@ -73,6 +73,23 @@ leaves your last colors in place.
   defaults, colors included. Pick again afterwards if you want your theme
   back.
 
+### Secure Boot ends Limine
+
+Turning on Secure Boot from the Omarchy menu (**Setup > Security > Secure
+Boot**) first moves a Limine machine to systemd-boot, because Secure Boot
+needs it. That's often how an install alongside Windows leaves Limine, and
+Omarchy says up front that the move can't be undone. Limine goes, and so do
+its colors and the snapshots taken before the switch, which systemd-boot
+can't start.
+
+From then on there's no boot menu for OmaBoot to color. Its pictures carry a
+band saying so, and picking one changes nothing. Remove OmaBoot then, and
+look at [OmaVT](https://github.com/AlxWolfenstein97/omavt) for the console.
+
+| Tokyo Night on Limine | The same picture after the switch to systemd-boot |
+| --- | --- |
+| ![OmaBoot's picture of the Limine menu on Tokyo Night](preview-tokyo-night.png) | ![The same picture with a red band: not on this machine, it starts with systemd-boot](preview-tokyo-night-systemd-boot.png) |
+
 ## Siblings
 
 Same idea for other apps: [OmaVT](https://github.com/AlxWolfenstein97/omavt),
@@ -112,8 +129,10 @@ longer story of the family.
   saved copy of your boot menu's titles in `boot-menu.json` next to them.
 
 On any backend but Limine (as `omarchy-boot-backend` reports it), `set` and
-`clear` change nothing. OmaBoot edits color lines only and rebuilds nothing,
-so Secure Boot behaves as it did before.
+`clear` change nothing. OmaBoot edits color lines only and rebuilds nothing.
+It has no part in Secure Boot: Omarchy's Secure Boot setup replaces Limine
+with systemd-boot, and OmaBoot stops there (see
+[Secure Boot ends Limine](#secure-boot-ends-limine)).
 
 ### Colors
 
@@ -130,9 +149,8 @@ every push.
 ### Pictures
 
 Limine has no way to render off-screen, and theme authors aren't asked for
-boot screenshots. Instead a clean capture of current Omarchy Limine in QEMU
-([`reference-limine-tokyo-night.png`](reference-limine-tokyo-night.png)) fixed
-the layout, and Pillow redraws it for every theme: the branding, help line,
+boot screenshots. Instead a clean capture of Omarchy 4.0.4's Limine in QEMU
+fixed the layout, and Pillow redraws it for every theme: the branding, help line,
 the entry tree with one selected row in inverse, and the line at the bottom,
 centered as on the real screen, with `term_palette` and
 `term_palette_bright` as two rows of blocks below it.
@@ -158,10 +176,6 @@ the color blocks, naming the boot menu the machine has. The picker's side
 stripes land on it, so every tile shows it. `OMABOOT_SAMPLE_MENU=1` leaves it
 out. A pick there exits 1 with the reason; the quiet path (`--quiet`) exits
 0 silently, so nothing complains on every theme switch.
-
-| Real Limine in QEMU, Tokyo Night | OmaBoot's picture, Tokyo Night |
-| --- | --- |
-| ![Real Omarchy Limine on Tokyo Night](reference-limine-tokyo-night.png) | ![OmaBoot's drawing of the same menu](preview-tokyo-night.png) |
 
 Pictures render in parallel and skip themes whose `colors.toml` and saved
 menu haven't changed. Snapshots made after the last apply show up after the
