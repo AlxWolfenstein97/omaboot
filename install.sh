@@ -290,6 +290,13 @@ if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
 fi
 
-note "done — Appearance > Extenders > Boot Menu, or '$here/bin/omaboot switcher'"
+# The command on your PATH, as the README uses it. A omaboot link that isn't
+# ours is left alone.
+mkdir -p "$HOME/.local/bin"
+if [[ ! -e $HOME/.local/bin/omaboot || $(readlink "$HOME/.local/bin/omaboot") == "$here/bin/omaboot" ]]; then
+  ln -sfn "$here/bin/omaboot" "$HOME/.local/bin/omaboot"
+fi
+
+note "done — Appearance > Extenders > Boot Menu, or 'omaboot switcher'"
 note "Appearance picker uses Omarchy's floating terminal for sudo on apply (like Unlock)"
 exit 0

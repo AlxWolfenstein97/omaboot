@@ -107,6 +107,8 @@ longer story of the family.
 
 ### What it writes
 
+- **A link to `omaboot`** in `~/.local/bin`, so the commands below work as
+  written. Uninstall removes it.
 - **One block in `/boot/limine.conf`**, between `### omaboot:start` and
   `### omaboot:end`, holding Limine's color keys: `term_palette`,
   `term_palette_bright`, `term_background`, `term_background_bright`,
