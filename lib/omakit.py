@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -339,6 +340,32 @@ def insert_after_autostart(content: str, block: str) -> str:
         return content[:anchor.end()] + block + "\n" + content[anchor.end():]
     return content.rstrip("\n") + "\n\n" + block
 
+
+
+# --------------------------------------------------------------------------- root
+
+
+def as_root(args: list[str]) -> "subprocess.CompletedProcess[str] | None":
+    """One system command as root: directly when already root, else through
+    sudo, and only from a terminal, where sudo can ask for the password.
+    Never a script. Name commands bare, so sudo finds them on its own
+    secure_path (root's to change), never through the caller's PATH. None
+    when there is no terminal to ask in."""
+    if os.geteuid() == 0:
+        return subprocess.run(args, check=False, capture_output=True, text=True)
+    if not sys.stdin.isatty():
+        return None
+    return subprocess.run(["sudo", "--", *args], check=False, capture_output=True, text=True)
+
+
+def root_failed(what: str, result: "subprocess.CompletedProcess[str] | None",
+                hint: str = "") -> RuntimeError:
+    """The error for a failed as_root step; hint says how to run it in a terminal."""
+    if result is None:
+        return RuntimeError(f"{what}: this needs root, and sudo can only ask in a terminal"
+                            + (f" ({hint})" if hint else ""))
+    err = (result.stderr or result.stdout or "").strip() or f"exit {result.returncode}"
+    return RuntimeError(f"{what}: {err}")
 
 # --------------------------------------------------------------------------- menu
 

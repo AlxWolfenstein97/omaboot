@@ -330,6 +330,15 @@ PY
 [[ $menu_out == $'True\nTrue' ]] && pass "reads your boot menu" || bad "reads your boot menu"
 
 
+# Root: one system command at a time through omakit.as_root, and only from a
+# terminal.
+! grep -nE '"sudo"' "$here/lib/omaboot.py" | grep -q . \
+  && pass "sudo only through omakit.as_root" || bad "sudo outside omakit.as_root"
+! grep -nE '/bin/(ba)?sh"|"bash", "-c"|"sh", "-c"' "$here/lib/omaboot.py" | grep -q . \
+  && pass "no shell script runs as root" || bad "a shell script is handed to sudo"
+no_tty=$(python3 -c "import sys; sys.path.insert(0, '$here/lib'); import omakit; print(omakit.as_root(['true']))" </dev/null 2>&1)
+[[ $no_tty == None || $EUID == 0 ]] && pass "no terminal, no sudo" || bad "as_root ran without a terminal: $no_tty"
+
 # Every message names the menu row by its real label.
 label=$(grep -oE '"label": "[^"]+"' "$here/lib/omaboot.py" | grep -v Extenders | head -1 | cut -d'"' -f4)
 stale=$(grep -rhoE 'Extenders (→|>) [A-Za-z]+( [A-Z][a-z]+)?' "$here" --include=*.sh --include=*.md --include=*.py --include=*.qml \

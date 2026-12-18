@@ -357,15 +357,9 @@ def read_limine_conf() -> str:
     path = limine_conf_path()
     if path.is_file() and os.access(path, os.R_OK):
         return path.read_text(encoding="utf-8")
-    result = subprocess.run(
-        ["sudo", "cat", "--", str(path)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        err = (result.stderr or result.stdout or "").strip() or f"exit {result.returncode}"
-        raise RuntimeError(f"failed to read {path}: {err}")
+    result = omakit.as_root(["cat", "--", str(path)])
+    if result is None or result.returncode != 0:
+        raise omakit.root_failed(f"failed to read {path}", result, "omaboot set <theme>")
     save_boot_menu(result.stdout)
     return result.stdout
 
@@ -449,8 +443,11 @@ def boot_menu_rows(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def write_limine_conf(content: str) -> None:
     path = limine_conf_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if os.access(path.parent, os.W_OK) and (not path.exists() or os.access(path, os.W_OK)):
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except PermissionError:
+        pass
+    if path.parent.is_dir() and os.access(path.parent, os.W_OK) and (not path.exists() or os.access(path, os.W_OK)):
         atomic_write(path, content)
         return
 
@@ -468,26 +465,18 @@ def write_limine_conf(content: str) -> None:
         os.fsync(handle.fileno())
         staged = handle.name
 
+    # Two single commands, never a script: install a root-owned copy under
+    # a temporary name beside limine.conf, then rename it into place.
+    tmp = path.parent / f".{path.name}.omaboot-new"
     try:
-        script = (
-            "set -euo pipefail\n"
-            f'dest={json.dumps(str(path))}\n'
-            f'src={json.dumps(staged)}\n'
-            'tmp=$(mktemp --tmpdir="$(dirname -- "$dest")" ".$(basename -- "$dest").omaboot.XXXXXXXX")\n'
-            'cp --reflink=never -- "$src" "$tmp"\n'
-            'chown root:root -- "$tmp"\n'
-            'chmod 644 -- "$tmp"\n'
-            'mv -f -- "$tmp" "$dest"\n'
-        )
-        result = subprocess.run(
-            ["sudo", "/bin/bash", "-c", script],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
-            err = (result.stderr or result.stdout or "").strip() or f"exit {result.returncode}"
-            raise RuntimeError(f"failed to write {path}: {err}")
+        result = omakit.as_root(["install", "-D", "-m", "644", "-o", "root", "-g", "root",
+                                 "-T", "--", staged, str(tmp)])
+        if result is None or result.returncode != 0:
+            raise omakit.root_failed(f"failed to write {path}", result, "omaboot set <theme>")
+        result = omakit.as_root(["mv", "-f", "-T", "--", str(tmp), str(path)])
+        if result is None or result.returncode != 0:
+            omakit.as_root(["rm", "-f", "--", str(tmp)])
+            raise omakit.root_failed(f"failed to write {path}", result, "omaboot set <theme>")
     finally:
         try:
             os.unlink(staged)
