@@ -75,7 +75,7 @@ menu_file="${menu_file:-$HOME/.config/omarchy/extensions/omarchy-menu.jsonc}"
 [[ -f $state/armed-style-menu ]] && arm_style_menu=1
 if (( ! quiet && ! assume_yes )); then
   if (( ! arm_style_menu )); then
-    printf '%s' "omaboot: install Appearance → Extenders → Boot menu entry? [Y/n] "
+    printf '%s' "omaboot: install Appearance → Extenders → Boot Menu menu entry? [Y/n] "
     read -r _ans || _ans=
     case ${_ans:-Y} in [nN]|[nN][oO]) arm_style_menu=0 ;; *) arm_style_menu=1 ;; esac
   fi
@@ -137,15 +137,15 @@ pull_pkgs() {
   fi
 
   if ! command -v omarchy >/dev/null 2>&1; then
-    warn "OmaBoot needs ${missing[*]} for: Appearance → Extenders → Boot — Limine color mockups + apply — install manually: pacman -S ${missing[*]}"
+    warn "OmaBoot needs ${missing[*]} for: Appearance → Extenders → Boot Menu — Limine color mockups + apply — install manually: pacman -S ${missing[*]}"
     return 1
   fi
 
-  note "OmaBoot needs ${missing[*]} — Appearance → Extenders → Boot — Limine color mockups + apply"
+  note "OmaBoot needs ${missing[*]} — Appearance → Extenders → Boot Menu — Limine color mockups + apply"
   # Inline pkg add (interactive or --yes). Prompts stay in this TTY.
   printf '%s\n' "OmaBoot"
   printf '%s\n' "io.github.alxwolfenstein97.omaboot"
-  printf '%s\n' "Appearance → Extenders → Boot — Limine color mockups + apply"
+  printf '%s\n' "Appearance → Extenders → Boot Menu — Limine color mockups + apply"
   printf '%s\n' "────────────────────────────────"
   printf '%s\n' "Needs to install (sudo / pacman) — only packages missing on this system:"
   for pkg in "${missing[@]}"; do
@@ -282,7 +282,7 @@ else
   note "Appearance menu skipped — run: $here/tools/install-style-menu.sh"
 fi
 if (( ! quiet )); then
-  note "Appearance → Extenders → Boot is live; if the row is missing, run: omarchy-shell shell rescanPlugins"
+  note "Appearance → Extenders → Boot Menu is live; if the row is missing, run: omarchy-shell shell rescanPlugins"
 fi
 
 # Warm mockups once on interactive install — not on every shell-start --quiet.
@@ -296,6 +296,6 @@ if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin enable "$plugin_id" >/dev/null 2>&1 || true
 fi
 
-note "done — Appearance > Extenders > Boot, or '$here/bin/omaboot switcher'"
+note "done — Appearance > Extenders > Boot Menu, or '$here/bin/omaboot switcher'"
 note "Appearance picker uses Omarchy's floating terminal for sudo on apply (like Unlock)"
 exit 0

@@ -281,6 +281,23 @@ def sync_slug(state: Path, desktop: str | None, available) -> str | None:
 # --------------------------------------------------------------------------- files
 
 
+def write_if_changed(path: Path, content: str | bytes, mode: int = 0o644) -> bool:
+    """atomic_write, but only when the content differs; True when it wrote.
+
+    For files another program watches (Hyprland reloads its whole config
+    when a file it reads is written, even with the same content, and a
+    reload resets runtime state such as the screen zoom)."""
+    try:
+        current = path.read_bytes()
+        wanted = content if isinstance(content, bytes) else content.encode("utf-8")
+        if current == wanted:
+            return False
+    except OSError:
+        pass
+    atomic_write(path, content, mode)
+    return True
+
+
 def atomic_write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
     """Replace ``path`` in one step: a crash leaves the old file or the new one."""
     path.parent.mkdir(parents=True, exist_ok=True)
