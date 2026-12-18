@@ -5,7 +5,7 @@
   "version": "1.1.30",
   "author": "AlxWolfenstein97",
   "license": "MIT",
-  "description": "Appearance → Extenders → Boot Menu: preview and apply Omarchy theme colors to Limine (Limine-managed systems).",
+  "description": "Appearance → Extenders → Boot Menu: Catppuccin-inspired Limine boot menu colors that work with every Omarchy theme (Limine machines).",
   "homepage": "https://github.com/AlxWolfenstein97/omaboot",
   "repository": "https://github.com/AlxWolfenstein97/omaboot",
   "kinds": [

@@ -4,6 +4,8 @@
 colors it had on install day, whatever theme you use now. OmaBoot repaints it
 from any Omarchy theme, picked from a picture of each.**
 
+Catppuccin-inspired: the colors follow [Catppuccin's Limine port](https://github.com/catppuccin/limine), and it works with every Omarchy theme.
+
 ![OmaBoot on Hackerman: a drawing of the Limine menu in Hackerman's colors](preview.png)
 
 ## Install
