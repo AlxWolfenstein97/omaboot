@@ -619,28 +619,6 @@ def _draw_help_pair(
     return kw + gap + lw
 
 
-def _center_help_row(
-    draw: ImageDraw.ImageDraw,
-    y: int,
-    pairs: list[tuple[str, str]],
-    font: ImageFont.ImageFont,
-    key_rgb: tuple[int, int, int],
-    label_rgb: tuple[int, int, int],
-    canvas_w: int,
-    pair_gap: int = 28,
-) -> None:
-    widths = []
-    for key, label in pairs:
-        kw, _ = _text_size(draw, key, font)
-        lw, _ = _text_size(draw, label, font)
-        widths.append(kw + 8 + lw)
-    total = sum(widths) + pair_gap * (len(pairs) - 1)
-    x = (canvas_w - total) // 2
-    for index, (key, label) in enumerate(pairs):
-        used = _draw_help_pair(draw, x, y, key, label, font, key_rgb, label_rgb)
-        x += used + pair_gap
-
-
 def render_mockup(
     palette: dict[str, Any],
     dest: Path,

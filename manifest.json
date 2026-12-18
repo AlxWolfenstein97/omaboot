@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.alxwolfenstein97.omaboot",
   "name": "OmaBoot",
-  "version": "1.1.33",
+  "version": "1.1.34",
   "author": "AlxWolfenstein97",
   "license": "MIT",
   "description": "Appearance → Extenders → Boot Menu: Catppuccin-inspired Limine boot menu colors that work with every Omarchy theme (Limine machines).",
