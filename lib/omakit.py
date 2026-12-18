@@ -323,6 +323,23 @@ def remove_marked(content: str, start: str, end: str) -> str:
     return pattern.sub("", content)
 
 
+def remove_marked_block(content: str, start: str, end: str) -> str:
+    """remove_marked, plus the blank lines after the block, so taking a block
+    out and putting it back never leaves an extra blank line behind."""
+    pattern = re.compile(re.escape(start) + r".*?" + re.escape(end) + r"\n(?:[ \t]*\n)*", re.S)
+    return pattern.sub("", content)
+
+
+def insert_after_autostart(content: str, block: str) -> str:
+    """Put a marked block (ending in one newline) right after hyprland.lua's
+    require("hypr.autostart") line, with one blank line after it; at the end
+    when that line is missing."""
+    anchor = re.search(r'^require\("hypr\.autostart"\)[^\n]*\n', content, re.M)
+    if anchor:
+        return content[:anchor.end()] + block + "\n" + content[anchor.end():]
+    return content.rstrip("\n") + "\n\n" + block
+
+
 # --------------------------------------------------------------------------- menu
 
 
