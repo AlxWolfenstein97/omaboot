@@ -104,13 +104,20 @@ gray, with one line per entry. These are both on Omarchy 4.6.1, in a VM:
 
 ## Siblings
 
-Same idea for other apps: [OmaVT](https://github.com/AlxWolfenstein97/omavt),
-[OmaHud](https://github.com/AlxWolfenstein97/omahud),
-[OmaOBS](https://github.com/AlxWolfenstein97/omaobs),
-[OmaCursor](https://github.com/AlxWolfenstein97/omacursor),
-[OmaOffice](https://github.com/AlxWolfenstein97/omaoffice) and
-[Chroma](https://github.com/AlxWolfenstein97/chroma). Chroma's README tells the
-longer story of the family.
+Same idea for other parts of the desktop, one plugin each:
+[Chroma](https://github.com/AlxWolfenstein97/chroma) (GTK apps, matched to
+Qt), [OmaVT](https://github.com/AlxWolfenstein97/omavt) (the text console),
+[OmaOBS](https://github.com/AlxWolfenstein97/omaobs) (OBS Studio),
+[OmaOffice](https://github.com/AlxWolfenstein97/omaoffice) (LibreOffice),
+[OmaHud](https://github.com/AlxWolfenstein97/omahud) (MangoHud),
+[OmaCursor](https://github.com/AlxWolfenstein97/omacursor) (the mouse
+pointer), [OmaWeb](https://github.com/AlxWolfenstein97/omaweb) (websites),
+[OmaSteam](https://github.com/AlxWolfenstein97/omasteam) (Steam) and
+[OmaChat](https://github.com/AlxWolfenstein97/omachat) (Discord).
+[OmaMenu](https://github.com/AlxWolfenstein97/omamenu) makes long names in the
+Omarchy menu scroll. None of them needs another. [Chroma's
+README](https://github.com/AlxWolfenstein97/chroma#why-these-plugins-exist-no-reason-left-for-gray)
+tells the longer story.
 
 <details>
 <summary><strong>How it works</strong> (for marketplace review and the curious)</summary>
