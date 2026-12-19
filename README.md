@@ -46,7 +46,7 @@ one to look at: it colors the text console, which every machine has.
    theme. The pictures show your own boot menu once OmaBoot has applied a
    theme (until then, a sample): your entries, folders open or closed as
    they are at start, and the first row selected, as Limine shows it when
-   you press a key during boot.
+   you stop it at boot (below).
 2. Pick one. A terminal opens and asks for your password, because the boot
    menu's settings live in `/boot`.
 3. Reboot to see it.
@@ -101,9 +101,17 @@ look at [OmaVT](https://github.com/AlxWolfenstein97/omavt) for the console.
 | --- | --- |
 | ![OmaBoot's picture of the Limine menu on Tokyo Night](preview-tokyo-night.png) | ![The same picture with a red band: not on this machine, it starts with systemd-boot](preview-tokyo-night-systemd-boot.png) |
 
-Not sure which one starts your machine? Hold a key while it boots. Limine's
-menu is colored, with a tree of entries; systemd-boot's is plain black and
-gray, with one line per entry. These are both on Omarchy 4.6.1, in a VM:
+Not sure which one starts your machine? Stop it at its menu:
+
+- **Limine** waits only a moment, so tap the down arrow over and over while
+  the machine boots. The arrow keys move between entries, so they stop it
+  without starting anything.
+- **systemd-boot** shows no menu at all by default. Hold Space from just after
+  your machine's maker logo until the menu appears. If that's hard to time,
+  `systemctl reboot --boot-loader-menu=60` restarts straight into it.
+
+Limine's menu is colored, with a tree of entries; systemd-boot's is plain
+black and gray, with one line per entry. These are both on Omarchy 4.6.1, in a VM:
 
 | Limine (here in Hackerman's colors from OmaBoot) | systemd-boot (no colors to change) |
 | --- | --- |
@@ -199,8 +207,7 @@ whenever OmaBoot reads it with your password (to apply or clear colors), it
 keeps a small copy in `~/.cache/omarchy/omaboot/boot-menu.json`: each entry's
 title, depth, whether a folder starts open (`/+`), whether it boots, and its
 first comment. Paths, command lines and the `machine-id=` comment are never
-kept. The picture then shows what Limine shows when you press a key during
-boot: closed folders' contents hidden, the first entry that boots selected
+kept. The picture then shows what Limine shows when you stop it at boot: closed folders' contents hidden, the first entry that boots selected
 (Omarchy's `default_entry`, its kernel), its first comment at the bottom, and
 `S Firmware Setup` only on a UEFI machine. Until OmaBoot has applied a theme,
 and in the repo's pictures (`OMABOOT_SAMPLE_MENU=1`), you see the sample: the
