@@ -108,7 +108,7 @@ Not sure which one starts your machine? Stop it at its menu:
   without starting anything.
 - **systemd-boot** shows no menu at all by default. Hold Space from just after
   your machine's maker logo until the menu appears. If that's hard to time
-  (a fast machine, or a monitor that wakes up after Omarchy is already
+  (a fast machine, or a screen that wakes up after Omarchy is already
   starting), `systemctl reboot --boot-loader-menu=60` restarts into the menu
   and holds it there for a minute.
 
