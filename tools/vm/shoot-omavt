@@ -1,0 +1,20 @@
+#!/bin/bash
+# Real console rows after `omavt set <theme>`, for omavt's tests/reference/console-screen.
+# The VM must be up at 2560x1440 (omavm boot <vm> big; omavm unlock <vm>) with
+# tester logged in on tty2 and `fastfetch` run there once.
+# Usage: shoot-omavt <vm> <omavt-checkout> theme...
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd); vm=$here/omavm; which=$1 repo=$2; shift 2
+out=$repo/tests/reference/console-screen; mkdir -p "$out"
+P='~/.config/omarchy/plugins/io.github.alxwolfenstein97.omavt'
+"$vm" ssh "$which" "[ -d $P ] || { git clone -q https://github.com/AlxWolfenstein97/omavt $P && $P/install.sh --yes >/dev/null; }"
+for slug in "$@"; do
+  # sudo asks only in a terminal; script gives it one.
+  "$vm" ssh "$which" "script -qc '$P/bin/omavt set $slug' /dev/null" >/dev/null
+  # A truecolor console repaints only when drawn: switch away and back.
+  "$vm" keys "$which" ctrl-alt-f3; sleep 1; "$vm" keys "$which" ctrl-alt-f2; sleep 2
+  "$vm" shot "$which" "$out/.full.png"
+  magick "$out/.full.png" -crop 496x192+0+32 +repage "$out/$slug.png"
+  echo "shot $slug"
+done
+rm -f "$out/.full.png"

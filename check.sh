@@ -39,6 +39,8 @@ if [[ -x $real_omarchy/bin/omarchy-theme-color ]]; then
 else
   printf 'skip Limine screen (no Omarchy at %s)\n' "$real_omarchy"
 fi
+for f in "$here"/tools/vm/omavm "$here"/tools/vm/shoot-*; do bash -n "$f" || bad "syntax: $f"; done
+python3 -c "import json,sys; [json.load(open(f)) for f in sys.argv[1:]]" "$here"/tools/vm/*.json && pass "test VM scripts parse"
 mkdir -p "$tmp/themes/fixture" "$tmp/state" "$tmp/cache" \
   "$tmp/.config/omarchy/themes" "$tmp/.config/omarchy/extensions" \
   "$tmp/.local/state/omarchy/current"

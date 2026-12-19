@@ -1,0 +1,150 @@
+#!/bin/bash
+# Throwaway Omarchy VMs for checking OmaBoot and OmaVT against real screens.
+# Everything lives in one folder ($OMAVM_HOME, default ~/.cache/omavm); `clean`
+# deletes it and drops the packages `need` added, so nothing is left behind.
+#
+#   omavm need                 add the QEMU packages (recorded, dropped by clean)
+#   omavm fetch [version]      official x86 ISO, sha256 + GPG checked (temporary keyring)
+#   omavm install <vm>         unattended install: limine (BIOS) or uefi (systemd-boot)
+#   omavm boot <vm> [big]      boot it; big = 2560x1440 (console in Terminus 16x32)
+#   omavm unlock <vm>          from the boot menu: boot, type the LUKS passphrase, wait for SSH
+#   omavm menu <vm> <file>     reboot, hold the boot menu, screenshot it
+#   omavm shot <vm> <file>     screenshot now
+#   omavm keys <vm> k [k..]    key combos (ret, ctrl-alt-f2 ...)
+#   omavm type <vm> <text>     type a-z 0-9 space - . / : =
+#   omavm ssh <vm> [cmd]       SSH in as tester
+#   omavm stop <vm> | status
+#   omavm clean                stop everything, delete the folder, drop added packages
+#
+# Test login: user tester, password and LUKS passphrase "omarchy". Reachable
+# only from this machine (SSH forwarded to 127.0.0.1).
+set -euo pipefail
+home=${OMAVM_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/omavm}
+here=$(cd "$(dirname "$0")" && pwd)
+PKGS=(qemu-base qemu-hw-display-virtio-vga qemu-hw-display-virtio-gpu edk2-ovmf socat mtools dosfstools openssh)
+OMARCHY_SIGNING_KEY=40DFB630FF42BCFFB047046CF0134EE680CAC571
+
+die() { echo "omavm: $*" >&2; exit 1; }
+vmdir() { case ${1:-} in limine | uefi) echo "$home/$1" ;; *) die "which vm: limine or uefi" ;; esac; }
+port() { [[ $1 == limine ]] && echo 2222 || echo 2223; }
+iso() { ls "$home"/omarchy-*-x86.iso 2>/dev/null | sort -V | tail -1; }
+
+qmp() {
+  printf '{"execute":"qmp_capabilities"}\n%s\n' "$2" | socat -t 2 - "UNIX-CONNECT:$(vmdir "$1")/qmp.sock" | tail -n +2
+}
+running() { local d; d=$(vmdir "$1"); [[ -s $d/qemu.pid ]] && kill -0 "$(cat "$d/qemu.pid")" 2>/dev/null; }
+
+start() {
+  local vm=$1 d vga=virtio-vga; d=$(vmdir "$vm"); shift
+  running "$vm" && die "$vm is already running"
+  [[ ${1:-} == big ]] && { vga="virtio-vga,xres=2560,yres=1440"; shift; }
+  local fw=()
+  [[ $vm == uefi ]] && fw=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd
+    -drive if=pflash,format=raw,file="$d/vars.fd")
+  qemu-system-x86_64 -enable-kvm -machine q35,accel=kvm -cpu host -smp 4 -m 6144 "${fw[@]}" \
+    -drive file="$d/disk.qcow2",format=qcow2,if=none,id=drive0 -device virtio-blk-pci,drive=drive0,bootindex=1 \
+    -device "$vga" -display none -usb -device usb-tablet \
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:$(port "$vm")-:22 -device virtio-net-pci,netdev=net0 \
+    -qmp unix:"$d/qmp.sock",server,nowait -serial file:"$d/serial.log" -pidfile "$d/qemu.pid" -daemonize "$@"
+}
+
+key_json() { local k out=""; IFS=- read -ra parts <<<"$1"; for k in "${parts[@]}"; do out+="{\"type\":\"qcode\",\"data\":\"$k\"},"; done; echo "[${out%,}]"; }
+keys() { local vm=$1 c; shift; for c in "$@"; do qmp "$vm" "{\"execute\":\"send-key\",\"arguments\":{\"keys\":$(key_json "$c")}}" >/dev/null; sleep 0.15; done; }
+type_text() {
+  local vm=$1 text=$2 i ch k
+  for ((i = 0; i < ${#text}; i++)); do
+    ch=${text:i:1}
+    case $ch in
+      [a-z0-9]) k=$ch ;; ' ') k=spc ;; -) k=minus ;; .) k=dot ;; /) k=slash ;; :) k=shift-semicolon ;; =) k=equal ;;
+      *) die "cannot type '$ch'" ;;
+    esac
+    keys "$vm" "$k"
+  done
+}
+shot() { qmp "$1" "{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"$(realpath -m "$2")\",\"format\":\"png\"}}" >/dev/null; }
+vssh() { local vm=$1 key=$home/id_ed25519; shift; [[ -f $(vmdir "$vm")/id_ed25519 ]] && key=$(vmdir "$vm")/id_ed25519; ssh -q -i "$key" -p "$(port "$vm")" -o StrictHostKeyChecking=no \
+  -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 tester@127.0.0.1 "$@"; }
+wait_ssh() { timeout "${2:-180}" bash -c "until \"$0\" ssh $1 true 2>/dev/null; do sleep 3; done"; }
+
+cidata() {
+  local vm=$1 d; d=$(vmdir "$vm")
+  [[ -f $home/id_ed25519 ]] || ssh-keygen -q -t ed25519 -N "" -C omavm -f "$home/id_ed25519"
+  mkdir -p "$d/cidata"
+  sed "s/@HOST@/omarchy-$vm/" "$here/user_configuration.json" >"$d/cidata/user_configuration.json"
+  cp "$here/user_credentials.json" "$d/cidata/"
+  printf '#cloud-config\nusers: []\ndisable_root: false\nssh_authorized_keys:\n  - %s\n' "$(cat "$home/id_ed25519.pub")" >"$d/cidata/user-data"
+  printf 'instance-id: omarchy-%s\n' "$vm" >"$d/cidata/meta-data"
+  cp "$home/id_ed25519.pub" "$d/cidata/authorized_keys"
+  rm -f "$d/cidata.img"; truncate -s 4M "$d/cidata.img"
+  mkfs.vfat -n CIDATA "$d/cidata.img" >/dev/null; mcopy -i "$d/cidata.img" "$d"/cidata/* ::/
+}
+
+case ${1:-} in
+need)
+  missing=(); for p in "${PKGS[@]}"; do pacman -Qq "$p" &>/dev/null || missing+=("$p"); done
+  mkdir -p "$home"
+  ((${#missing[@]})) || { echo "omavm: all there"; exit 0; }
+  omarchy pkg add "${missing[@]}"
+  printf '%s\n' "${missing[@]}" >>"$home/pkgs-added" ;;
+fetch)
+  ver=${2:-$(pacman -Q omarchy 2>/dev/null | awk '{print $2}' | cut -d- -f1)}
+  [[ -n $ver ]] || die "which Omarchy version?"
+  mkdir -p "$home"; cd "$home"; name=omarchy-$ver-x86.iso
+  for f in "$name" "$name.sha256" "$name.sig"; do [[ -s $f ]] || curl -fL --progress-bar -o "$f" "https://iso.omarchy.org/$f"; done
+  sha256sum -c <(awk -v n="$name" '{print $1"  "n}' "$name.sha256")
+  gnupg=$(mktemp -d "$home/gnupg.XXXX"); trap 'rm -rf "$gnupg"' EXIT
+  GNUPGHOME=$gnupg gpg -q --keyserver hkps://keys.openpgp.org --recv-keys "$OMARCHY_SIGNING_KEY"
+  GNUPGHOME=$gnupg gpg -q --verify "$name.sig" "$name" ;;
+install)
+  vm=$2; d=$(vmdir "$vm"); [[ -n $(iso) ]] || die "run: omavm fetch"
+  [[ -f $d/disk.qcow2 ]] && die "$vm exists; omavm clean first"
+  mkdir -p "$d"; cidata "$vm"; qemu-img create -q -f qcow2 "$d/disk.qcow2" 40G
+  [[ $vm == uefi ]] && cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$d/vars.fd"
+  start "$vm" -drive file="$(iso)",media=cdrom,if=none,id=cd0,readonly=on -device ide-cd,drive=cd0,bootindex=2 \
+    -drive file="$d/cidata.img",format=raw,if=none,id=ci0 -device virtio-blk-pci,drive=ci0 -smbios type=1,serial=ds=nocloud
+  echo "omavm: installing (15-30 min); it reboots into the passphrase screen when done"
+  echo "omavm: then run: omavm unlock $vm" ;;
+boot) start "$2" "${@:3}" ;;
+unlock)
+  vm=$2
+  # Limine always waits at the menu; systemd-boot only when `menu` held it.
+  if [[ $vm == limine ]]; then keys "$vm" down ret
+  elif [[ -f $(vmdir "$vm")/.menu-held ]]; then keys "$vm" ret; fi
+  rm -f "$(vmdir "$vm")/.menu-held"
+  sleep 12; type_text "$vm" omarchy; keys "$vm" ret
+  wait_ssh "$vm" && echo "omavm: $vm is up" || { shot "$vm" "$(vmdir "$vm")/stuck.png"; die "no SSH; see $(vmdir "$vm")/stuck.png"; } ;;
+menu)
+  vm=$2 out=$3
+  if [[ $vm == limine ]]; then
+    # x is unbound in Limine: tapping it stops the timeout and keeps the selection.
+    vssh "$vm" 'sudo systemctl reboot' >/dev/null 2>&1 || true
+    end=$((SECONDS + 40)); while ((SECONDS < end)); do keys "$vm" x 2>/dev/null; sleep 0.25; done
+  else
+    # systemd-boot ignores early keys under QEMU; ask it for the menu from the
+    # desktop's own terminal (polkit refuses it over SSH).
+    keys "$vm" meta_l-ret; sleep 3
+    type_text "$vm" "systemctl reboot --boot-loader-menu=120"; keys "$vm" ret; sleep 25
+    touch "$(vmdir "$vm")/.menu-held"
+  fi
+  shot "$vm" "$out" ;;
+shot) shot "$2" "$3" ;;
+keys) keys "$2" "${@:3}" ;;
+type) type_text "$2" "$3" ;;
+ssh) vm=$2; shift 2; vssh "$vm" "$@" ;;
+stop)
+  d=$(vmdir "$2")
+  if running "$2"; then
+    qmp "$2" '{"execute":"quit"}' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5; do running "$2" || break; sleep 1; done
+    running "$2" && kill "$(cat "$d/qemu.pid")"
+  fi
+  rm -f "$d/qemu.pid" ;;
+status) for vm in limine uefi; do [[ -d $home/$vm ]] || continue; running "$vm" && echo "$vm running" || echo "$vm stopped"; done ;;
+clean)
+  for vm in limine uefi; do [[ -d $home/$vm ]] && "$0" stop "$vm"; done
+  added=(); [[ -f $home/pkgs-added ]] && mapfile -t added <"$home/pkgs-added"
+  rm -rf "$home"
+  ((${#added[@]})) && omarchy pkg drop "${added[@]}"
+  echo "omavm: gone" ;;
+*) sed -n 2,22p "$0"; exit 1 ;;
+esac

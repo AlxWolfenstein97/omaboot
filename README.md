@@ -171,7 +171,8 @@ with its box-drawing lines centered on the screen, the selected entry in
 reverse video and its first comment near the bottom. `tests/limine_screen.py`
 renders the menu of a Limine test VM in three themes and compares it with
 real screenshots of that VM (`tests/reference/limine-screen/`): they match
-pixel for pixel. CI runs it on every push.
+pixel for pixel. CI runs it on every push. [tools/vm](tools/vm/README.md)
+retakes those screenshots in throwaway VMs when Limine changes.
 
 The picker's picture is a 768x432 screen doubled to 1536x864. Limine draws
 its font 1:1 below about 2560x1440, so that reads like a laptop screen, where

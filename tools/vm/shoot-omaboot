@@ -1,0 +1,21 @@
+#!/bin/bash
+# Real Limine menus in OmaBoot's colors, for omaboot's tests/reference/limine-screen.
+# The limine VM must be up (omavm unlock limine). Usage: shoot-omaboot theme...
+# Writes <theme>.png here's ../../tests/reference/limine-screen/ and puts the
+# guest's limine.conf back afterwards.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd); vm=$here/omavm; ref=$here/../../tests/reference/limine-screen
+"$vm" ssh limine 'sudo cat /boot/limine.conf' >"$ref/.limine.conf.orig"
+for slug in "$@"; do
+  python3 - "$slug" "$here/../../lib" "$ref/.limine.conf.orig" <<'PY' | "$vm" ssh limine 'until mountpoint -q /boot; do sleep 1; done; sudo tee /boot/limine.conf >/dev/null; sync'
+import sys
+sys.path.insert(0, sys.argv[2])
+import omaboot
+print(omaboot.patch_limine_conf(open(sys.argv[3]).read(), omaboot.palette_from_theme(sys.argv[1])), end="")
+PY
+  "$vm" menu limine "$ref/$slug.png"
+  "$vm" unlock limine >/dev/null
+  echo "shot $slug"
+done
+"$vm" ssh limine 'sudo tee /boot/limine.conf >/dev/null; sync' <"$ref/.limine.conf.orig"
+rm -f "$ref/.limine.conf.orig"
