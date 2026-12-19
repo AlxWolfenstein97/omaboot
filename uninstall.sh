@@ -12,6 +12,7 @@ for arg in "$@"; do
 done
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$here/bin/oma-update-notice" --disarm io.github.alxwolfenstein97.omaboot >/dev/null 2>&1 || true
 [[ $(readlink "$HOME/.local/bin/omaboot" 2>/dev/null) == "$here/bin/omaboot" ]] && rm -f "$HOME/.local/bin/omaboot"
 plugin_id="io.github.alxwolfenstein97.omaboot"
 state="$HOME/.local/state/omarchy/omaboot"

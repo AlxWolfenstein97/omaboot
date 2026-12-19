@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# After `omarchy update`, say which of AlxWolfenstein97's plugins have a newer
+# version, since `omarchy update` doesn't update plugins. Only looks; updating
+# stays `omarchy plugin update`. Every plugin of the family ships this same
+# file; the first one to run in an update does it for all of them.
+#
+#   oma-update-notice            check (what the post-update hook runs)
+#   oma-update-notice --arm ID   install this plugin's post-update hook
+#   oma-update-notice --disarm ID
+set -uo pipefail
+
+plugins="${OMA_PLUGINS_DIR:-$HOME/.config/omarchy/plugins}"
+hooks="${OMA_HOOKS_DIR:-$HOME/.config/omarchy/hooks}/post-update.d"
+self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+case ${1:-} in
+  --arm)
+    hook="$hooks/${2:?id}-update-notice"
+    body=$(printf '#!/bin/bash\n# %s:managed-hook: says when the family has plugin updates.\n[[ -x "%s" ]] && "%s"\nexit 0\n' "$2" "$self" "$self")
+    [[ -f $hook && $(<"$hook") == "$body" ]] && exit 0
+    mkdir -p "$hooks" && printf '%s\n' "$body" >"$hook" && chmod 755 "$hook"
+    exit 0 ;;
+  --disarm)
+    rm -f "$hooks/${2:?id}-update-notice"
+    exit 0 ;;
+esac
+
+stamp="${XDG_RUNTIME_DIR:-/tmp}/oma-update-notice"
+if [[ -f $stamp ]] && (( $(date +%s) - $(stat -c %Y "$stamp") < 600 )); then
+  exit 0
+fi
+touch "$stamp"
+
+export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -oBatchMode=yes}"
+dirs=()
+for dir in "$plugins"/io.github.alxwolfenstein97.*; do
+  [[ -d $dir/.git ]] || continue
+  dirs+=("$dir")
+  timeout 20 git -C "$dir" fetch --quiet origin HEAD >/dev/null 2>&1 &
+done
+wait
+
+names=()
+for dir in "${dirs[@]}"; do
+  head=$(git -C "$dir" rev-parse HEAD 2>/dev/null) || continue
+  new=$(git -C "$dir" rev-parse FETCH_HEAD 2>/dev/null) || continue
+  [[ $head != "$new" ]] || continue
+  # Only when the update is a plain step forward (not a local checkout someone
+  # is working in).
+  git -C "$dir" merge-base --is-ancestor "$head" "$new" 2>/dev/null || continue
+  name=$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$dir/manifest.json" | head -1)
+  names+=("${name:-${dir##*/}}")
+done
+(( ${#names[@]} )) || exit 0
+
+list="${names[0]}"
+for ((i = 1; i < ${#names[@]}; i++)); do
+  if (( i == ${#names[@]} - 1 )); then list+=" and ${names[i]}"; else list+=", ${names[i]}"; fi
+done
+(( ${#names[@]} == 1 )) && news="has an update" || news="have updates"
+printf '\n%s %s. Get them with: omarchy plugin update\n' "$list" "$news"
+if command -v notify-send >/dev/null 2>&1; then
+  notify-send -a Omarchy "Plugin updates" "$list $news. Run: omarchy plugin update" >/dev/null 2>&1 || true
+fi
+exit 0

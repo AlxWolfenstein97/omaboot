@@ -68,9 +68,13 @@ leaves your last colors in place.
 
 ## Good to know
 
-- **Updating:** `omarchy plugin update` brings the newest version;
-  `omarchy update` doesn't update plugins. There's nothing to run after:
-  the shell reloads its plugins and OmaBoot picks up from there.
+- **Updating:** `omarchy update` doesn't update plugins; `omarchy plugin
+  update` does. So none slips by, the end of `omarchy update` tells you
+  (in the terminal and as a notification) when OmaBoot or my other plugins
+  have a newer version. It only looks, from a post-update hook at
+  `~/.config/omarchy/hooks/post-update.d/io.github.alxwolfenstein97.omaboot-update-notice`.
+  After updating there's nothing to run: the shell reloads its plugins and
+  OmaBoot picks up from there.
 - **The pictures are what Limine draws.** Limine can't be captured without
   rebooting, so OmaBoot draws the menu with Limine's own font and layout, in
   the colors it writes, and checks that against real screenshots pixel for

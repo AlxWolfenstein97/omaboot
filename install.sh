@@ -10,6 +10,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$here/bin/oma-update-notice" --arm io.github.alxwolfenstein97.omaboot >/dev/null 2>&1 || true
 quiet=0
 no_pkgs=0
 assume_yes=0
