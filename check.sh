@@ -27,6 +27,18 @@ if [[ -x $real_omarchy/bin/omarchy-theme-color && -f $real_omarchy/default/limin
 else
   printf 'skip boot palette parity (no Omarchy at %s)\n' "$real_omarchy"
 fi
+
+# The picture is what Limine draws: real VM screenshots, pixel for pixel.
+if [[ -x $real_omarchy/bin/omarchy-theme-color ]]; then
+  if out=$(python3 "$here/tests/limine_screen.py" "$real_omarchy" "$here/lib" "$tmp/screen" 2>&1); then
+    pass "the menu picture matches real Limine pixel for pixel ($(grep -c '^ok' <<<"$out") themes)"
+  else
+    grep '^FAIL' <<<"$out" || printf '%s\n' "$out" | tail -5
+    bad "Limine screen"
+  fi
+else
+  printf 'skip Limine screen (no Omarchy at %s)\n' "$real_omarchy"
+fi
 mkdir -p "$tmp/themes/fixture" "$tmp/state" "$tmp/cache" \
   "$tmp/.config/omarchy/themes" "$tmp/.config/omarchy/extensions" \
   "$tmp/.local/state/omarchy/current"

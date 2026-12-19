@@ -2,11 +2,11 @@
 """OmaBoot — Appearance-menu Limine boot palettes from any Omarchy theme.
 
 Discovers every theme with a colors.toml (no extra theme assets required),
-renders centered Limine-style mockups for the Appearance carousel, and patches
+draws the Limine menu in each theme for the Appearance carousel (Limine's own
+font and layout, checked pixel for pixel against real Limine), and patches
 only a managed color block in limine.conf (sudo). Boot entries and any
 custom cmdline stay untouched. Not hooked to theme-set — boot is not
-user-land and needs a password. Mockups are illustrative — Limine has no
-headless renderer, so these are not WYSIWYG boot screenshots.
+user-land and needs a password.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -60,9 +61,9 @@ class _PilProxy:
         mod = object.__getattribute__(self, "_mod")
         if mod is not None:
             return mod
-        from PIL import Image as _Image, ImageDraw as _ImageDraw, ImageFont as _ImageFont
+        from PIL import Image as _Image, ImageDraw as _ImageDraw
 
-        mapping = {"Image": _Image, "ImageDraw": _ImageDraw, "ImageFont": _ImageFont}
+        mapping = {"Image": _Image, "ImageDraw": _ImageDraw}
         for key, value in mapping.items():
             object.__setattr__(globals()[key], "_mod", value)
         return object.__getattribute__(self, "_mod")
@@ -76,7 +77,6 @@ class _PilProxy:
 
 Image = _PilProxy("Image")
 ImageDraw = _PilProxy("ImageDraw")
-ImageFont = _PilProxy("ImageFont")
 
 PLUGIN_ID = "io.github.alxwolfenstein97.omaboot"
 BLOCK_START = "### omaboot:start"
@@ -484,25 +484,6 @@ def write_limine_conf(content: str) -> None:
             pass
 
 
-@lru_cache(maxsize=None)
-def try_font(size: int) -> ImageFont.ImageFont:
-    candidates = [
-        "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
-        "/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf",
-        "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
-        "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-        "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
-    ]
-    for path in candidates:
-        if Path(path).is_file():
-            try:
-                return ImageFont.truetype(path, size=size)
-            except OSError:
-                continue
-    return ImageFont.load_default()
-
-
 def branding_label(existing_conf: str | None = None) -> str:
     if existing_conf:
         for line in existing_conf.splitlines():
@@ -532,7 +513,7 @@ def branding_for_mockups() -> str:
 # side gutters are mostly empty — carousel crop barely touches the subject.
 MOCKUP_SIZE = (1536, 864)
 # Bump when render_mockup chrome changes so cached tiles re-draw.
-MOCKUP_LAYOUT_VERSION = "9"
+MOCKUP_LAYOUT_VERSION = "10"
 
 
 def omarchy_pkg_version() -> str:
@@ -594,29 +575,105 @@ def _preview_fingerprint(slug: str, branding: str, *, ver: str | None = None) ->
     )
 
 
-def _text_size(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) -> tuple[int, int]:
-    bbox = draw.textbbox((0, 0), text, font=font)
-    return bbox[2] - bbox[0], bbox[3] - bbox[1]
+LIMINE_FONT = Path(__file__).with_name("limine-font.bin")
+CELL_W, CELL_H = 9, 16  # Limine's 8x16 font in 9-dot cells
+# The screen the picture shows, before doubling to MOCKUP_SIZE: Limine draws
+# 1:1 below about 2560x1440, so this reads like a laptop screen.
+VIRTUAL_SCREEN = (768, 432)
+CP437 = {"│": 0xB3, "├": 0xC3, "└": 0xC0, "─": 0xC4, "►": 0x10, "↑": 0x18, "↓": 0x19}
 
 
-def _draw_help_pair(
-    draw: ImageDraw.ImageDraw,
-    x: int,
-    y: int,
-    key: str,
-    label: str,
-    font: ImageFont.ImageFont,
-    key_rgb: tuple[int, int, int],
-    label_rgb: tuple[int, int, int],
-    gap: int = 8,
-) -> int:
-    """Draw KEY + label; return width consumed."""
-    draw.text((x, y), key, font=font, fill=key_rgb)
-    kw, _ = _text_size(draw, key, font)
-    lx = x + kw + gap
-    draw.text((lx, y), label, font=font, fill=label_rgb)
-    lw, _ = _text_size(draw, label, font)
-    return kw + gap + lw
+@lru_cache(maxsize=1)
+def _limine_glyphs() -> list[Any]:
+    data = LIMINE_FONT.read_bytes()
+    glyphs = []
+    for code in range(256):
+        glyph = Image.new("1", (CELL_W, CELL_H), 0)
+        px = glyph.load()
+        for y, bits in enumerate(data[code * 16:(code + 1) * 16]):
+            for x in range(8):
+                if bits & (0x80 >> x):
+                    px[x, y] = 1
+            # VGA line graphics: box-drawing glyphs repeat their 8th column.
+            if 0xC0 <= code <= 0xDF and bits & 1:
+                px[8, y] = 1
+        glyphs.append(glyph)
+    return glyphs
+
+
+class _LimineScreen:
+    """Limine's text grid: whole cells, centered on the framebuffer."""
+
+    def __init__(self, size: tuple[int, int], bg: tuple[int, int, int]) -> None:
+        self.img = Image.new("RGB", size, bg)
+        self.cols, self.rows = size[0] // CELL_W, size[1] // CELL_H
+        self.x0 = (size[0] - self.cols * CELL_W) // 2
+        self.y0 = (size[1] - self.rows * CELL_H) // 2
+
+    def put(self, col: int, row: int, text: str, fg, bg=None) -> int:
+        glyphs = _limine_glyphs()
+        for ch in text:
+            x, y = self.x0 + col * CELL_W, self.y0 + row * CELL_H
+            if bg is not None:
+                self.img.paste(bg, (x, y, x + CELL_W, y + CELL_H))
+            code = ord(ch) if ord(ch) < 128 else CP437.get(ch, ord("?"))
+            self.img.paste(fg, (x, y), glyphs[code])
+            col += 1
+        return col
+
+    def centered(self, row: int, parts: list[tuple[str, Any]]) -> None:
+        col = max(0, (self.cols - sum(len(t) for t, _ in parts)) // 2)
+        for text, ink in parts:
+            col = self.put(col, row, text, ink)
+
+
+def _tree_lines(entries: list[dict[str, Any]], selected: int) -> list[tuple[str, str, bool]]:
+    """(decoration, name, selected) per row, decorated as Limine's print_tree."""
+    levels = [e["depth"] - 1 for e in entries]
+
+    def has_next(i: int) -> bool:
+        for j in range(i + 1, len(levels)):
+            if levels[j] < levels[i]:
+                return False
+            if levels[j] == levels[i]:
+                return True
+        return False
+
+    lines = []
+    for i, e in enumerate(entries):
+        level, deco = levels[i], ""
+        if level:
+            for up in range(1, level):  # ancestors, outermost first
+                k = max(j for j in range(i) if levels[j] == up)
+                deco += " │" if has_next(k) else "  "
+            deco += " ├" if has_next(i) else " └"
+        if e["folder"]:
+            deco += "[-]" if e["open"] else "[+]"
+        else:
+            deco += "──►" if level else "   "
+        lines.append((deco, e["title"], i == selected))
+    return lines
+
+
+def firmware_setup_shown() -> bool:
+    """Limine offers S Firmware Setup only when it booted through UEFI."""
+    return Path("/sys/firmware/efi").exists()
+
+
+def sample_boot_menu(ver: str) -> list[dict[str, Any]]:
+    """Omarchy's Limine menu with a few snapshots, Snapshots opened."""
+    kernel = platform.release() or "linux-omarchy"
+    menu = [
+        {"depth": 1, "open": True, "title": "Omarchy", "comment": "Omarchy", "boots": False},
+        {"depth": 2, "open": False, "title": "linux-omarchy", "comment": f"Kernel version: {kernel}", "boots": True},
+        {"depth": 2, "open": True, "title": "Snapshots", "comment": "5 snapshots", "boots": False},
+    ]
+    for i, stamp in enumerate(snapshot_stamps(ver)):
+        menu.append({"depth": 3, "open": False, "title": f"{5 - i} │ {stamp}", "comment": "", "boots": False})
+        menu.append({"depth": 4, "open": False, "title": "linux-omarchy", "comment": "", "boots": True})
+    if firmware_setup_shown():
+        menu.append({"depth": 1, "open": False, "title": "EFI fallback", "comment": "", "boots": True})
+    return menu
 
 
 def render_mockup(
@@ -625,16 +682,19 @@ def render_mockup(
     size: tuple[int, int] = MOCKUP_SIZE,
     branding: str = "Omarchy Bootloader",
     version: str | None = None,
+    screen: tuple[int, int] = VIRTUAL_SCREEN,
+    blocks: bool = True,
 ) -> Path:
-    """Limine's menu in the theme's colors, centered like the real screen.
+    """Limine's menu in the theme's colors, drawn the way Limine draws it.
 
-    Branding, help rows and the Omarchy entry tree with its snapshots, one
-    selected, as current Limine draws them. Below, with room around them, the
-    16 terminal colors OmaBoot writes (term_palette, term_palette_bright) as
-    two rows of blocks, which the real screen doesn't show, so the theme
-    reads at a glance. Not a framebuffer capture.
+    Limine's own font and cell grid, laid out by the same rules as its menu
+    code (menu.c): branding, help rows, the entry tree with its box-drawing
+    lines centered on the screen, the selected entry in reverse video and its
+    comment near the bottom. Your own menu when OmaBoot has read limine.conf,
+    else Omarchy's with a few snapshots. Below the tree, not on the real
+    screen, the 16 terminal colors OmaBoot writes as two rows of blocks, so
+    the theme reads at a glance. Drawn at `screen`, then scaled to `size`.
     """
-    w, h = size
     limine = palette["limine"]
     hexrgb = lambda value: hex_to_rgb("#" + value.lstrip("#"))  # noqa: E731
     bg = hexrgb(limine["term_background"])
@@ -643,113 +703,70 @@ def render_mockup(
     help_ink = hexrgb(limine["interface_help_color"])
     normal = [hexrgb(c) for c in limine["term_palette"].split(";")]
     bright = [hexrgb(c) for c in limine["term_palette_bright"].split(";")]
-    version_ink = normal[6] if len(normal) > 6 else fg
+    cyan = normal[6] if len(normal) > 6 else fg
     ver = version or omarchy_pkg_version()
 
-    img = Image.new("RGB", size, bg)
-    draw = ImageDraw.Draw(img)
-    f_brand = try_font(30)
-    f_help = try_font(20)
-    f_menu = try_font(26)
+    scr = _LimineScreen(screen, bg)
+    entries = your_boot_menu() or sample_boot_menu(ver)
+    rows = boot_menu_rows(entries)[:BOOT_MENU_MAX_ROWS]
+    # Omarchy's default_entry is its kernel: the first entry that boots.
+    selected = next((i for i, r in enumerate(rows) if r.get("boots")), 0)
+    lines = _tree_lines(rows, selected)
 
-    def centered(y: int, text: str, font, fill) -> None:
-        tw, _ = _text_size(draw, text, font)
-        draw.text(((w - tw) // 2, y), text, font=font, fill=fill)
-
-    # Header, centered like real Limine.
-    y = 56
-    centered(y, branding, f_brand, brand)
-    y += 52
-    yours = your_boot_menu()
-    rows_live = boot_menu_rows(yours) if yours else []
-    if rows_live:
-        first = rows_live[0]
-        enter = ("Collapse" if first["open"] else "Expand") if first["folder"] else "Boot"
-        second = [("B", "Blank Entry")]
-        if Path("/sys/firmware/efi").exists():
-            second.insert(0, ("S", "Firmware Setup"))
-        help_rows = ([("ARROWS", "Select"), ("ENTER", enter)], second)
+    scr.centered(1, [(branding, brand)])
+    current = rows[selected] if rows else {"folder": False, "open": False}
+    if current["folder"]:
+        primary = [("ARROWS", help_ink), (" Select    ", fg), ("ENTER", help_ink),
+                   (" Collapse" if current["open"] else " Expand", fg)]
     else:
-        help_rows = ([("ARROWS", "Select"), ("ENTER", "Expand")], [("S", "Firmware Setup"), ("B", "Blank Entry")])
-    for pairs in help_rows:
-        parts = [(key, help_ink) for key, _ in pairs]
-        total = sum(draw.textlength(k + " " + l + "   ", font=f_help) for k, l in pairs) - draw.textlength("   ", font=f_help)
-        x = (w - total) / 2
-        for key, label in pairs:
-            draw.text((x, y), key, font=f_help, fill=help_ink)
-            x += draw.textlength(key + " ", font=f_help)
-            draw.text((x, y), label, font=f_help, fill=fg)
-            x += draw.textlength(label + "   ", font=f_help)
-        y += 30
+        primary = [("ARROWS", help_ink), (" Select    ", fg), ("ENTER", help_ink),
+                   (" Boot    ", fg), ("E", help_ink), (" Edit", fg)]
+    secondary = [("B", help_ink), (" Blank Entry", fg)]
+    if firmware_setup_shown():
+        secondary = [("S", help_ink), (" Firmware Setup    ", fg)] + secondary
+    scr.centered(3, primary)
+    scr.centered(5, secondary)
 
-    # The entry tree, centered as a block like real Limine.
-    lines: list[tuple[str, bool]] = [
-        ("[-] Omarchy", False),
-        ("  -> linux-omarchy", False),
-        ("  [-] Snapshots", False),
-        *[
-            (f"    [+] {5 - i} | {stamp}", i == 1)
-            for i, stamp in enumerate(snapshot_stamps(ver))
-        ],
-        ("EFI fallback", False),
-    ]
-    if rows_live:
-        lines = []
-        for index, row in enumerate(rows_live):
-            indent = "  " * (row["depth"] - 1)
-            if row["folder"]:
-                text = f"{indent}[{'-' if row['open'] else '+'}] {row['title']}"
-            elif row["depth"] > 1:
-                text = f"{indent}-> {row['title']}"
-            else:
-                text = row["title"]
-            lines.append((text, index == 0))
-        if len(lines) > BOOT_MENU_MAX_ROWS:
-            lines = lines[: BOOT_MENU_MAX_ROWS - 1] + [("  …", False)]
-        ver = rows_live[0]["comment"] or ver
-    line_h = 38
-    tree_w = max(_text_size(draw, t, f_menu)[0] for t, _ in lines)
-    tx = (w - tree_w) // 2
-    y = 212
-    for text, selected in lines:
-        tw, th = _text_size(draw, text, f_menu)
-        if selected:
-            draw.rectangle((tx - 6, y - 4, tx + tw + 6, y + th + 6), fill=fg)
-            draw.text((tx, y), text, font=f_menu, fill=bg)
+    tree_len = max((len(d) + len(n) + 2 for d, n, _ in lines), default=0)
+    left = (scr.cols - tree_len - 3) // 2 if scr.cols > tree_len + 3 else 1
+    top = max((scr.rows - len(lines)) // 2, 6)
+    for row, (deco, name, chosen) in enumerate(lines, start=top):
+        col = scr.put(left, row, deco, fg)
+        if chosen:
+            scr.put(col, row, f" {name} ", bg, fg)
         else:
-            draw.text((tx, y), text, font=f_menu, fill=fg)
-        y += line_h
+            scr.put(col, row, f" {name} ", fg)
+    if rows and rows[selected].get("comment"):
+        scr.centered(scr.rows - 2, [(rows[selected]["comment"], cyan)])
 
-    # Not on the real screen: the 16 terminal colors OmaBoot writes
-    # (term_palette, then term_palette_bright), as two rows of blocks with
-    # room around them, so the theme reads at a glance.
-    block_w, block_h, gap = 138, 34, 10
-    row_w = 8 * block_w + 7 * gap
-    bx0 = (w - row_w) // 2
-    by = h - 190
-    for colors in (normal, bright):
-        for i, color in enumerate(colors[:8]):
-            x0 = bx0 + i * (block_w + gap)
-            draw.rectangle((x0, by, x0 + block_w, by + block_h), fill=color, outline=bright[0] if bright else fg, width=2)
-        by += block_h + gap
-
-    ver_w, _ = _text_size(draw, ver, f_help)
-    draw.text(((w - ver_w) // 2, h - 70), ver, font=f_help, fill=version_ink)
+    img, draw = scr.img, ImageDraw.Draw(scr.img)
+    if blocks:
+        # Not on the real screen: term_palette and term_palette_bright.
+        bw, bh, gap = 8 * CELL_W, CELL_H, 4
+        bx0 = (screen[0] - (8 * bw + 7 * gap)) // 2
+        by = scr.y0 + (top + len(lines) + 1) * CELL_H
+        for colors in (normal, bright):
+            for i, color in enumerate(colors[:8]):
+                x0 = bx0 + i * (bw + gap)
+                draw.rectangle((x0, by, x0 + bw - 1, by + bh - 1), fill=color,
+                               outline=bright[0] if bright else fg)
+            by += bh + gap
 
     warning = boot_warning()
     if warning:
-        # A full-width band in the theme's red slot, in the gap between the
-        # menu and the color blocks (without Limine the menu is always the
-        # sample, which ends above it). The picker's side stripes land on it
-        # too, so every tile says it before you pick.
+        # A full-width band in the theme's red slot below the blocks (without
+        # Limine the menu is always the sample), so every picker tile says it
+        # before you pick.
         red = normal[1] if len(normal) > 1 else (200, 40, 40)
-        f_warn = try_font(28)
-        f_warn_sm = try_font(20)
-        band_top, band_h = 566, 98
-        draw.rectangle((0, band_top, w, band_top + band_h), fill=red)
-        centered(band_top + 14, warning, f_warn, bg)
-        centered(band_top + 60, "Pick one anyway and OmaBoot tells you why", f_warn_sm, bg)
+        row = min(top + len(lines) + 5, scr.rows - 5)
+        band = scr.y0 + row * CELL_H
+        draw.rectangle((0, band - 6, screen[0], band + 2 * CELL_H + 6), fill=red)
+        scr.centered(row, [(warning, bg)])
+        scr.centered(row + 1, [("Pick one anyway and OmaBoot tells you why", bg)])
 
+    if img.size != size:
+        exact = size[0] % img.size[0] == 0 and size[0] * img.size[1] == size[1] * img.size[0]
+        img = img.resize(size, Image.Resampling.NEAREST if exact else Image.Resampling.LANCZOS)
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, format="PNG", compress_level=3)
     return dest

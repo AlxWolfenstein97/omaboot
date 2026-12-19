@@ -6,7 +6,7 @@ from any Omarchy theme, picked from a picture of each.**
 
 Catppuccin-inspired: the colors follow [Catppuccin's Limine port](https://github.com/catppuccin/limine), and it works with every Omarchy theme.
 
-![OmaBoot on Hackerman: a drawing of the Limine menu in Hackerman's colors](preview.png)
+![OmaBoot on Hackerman: the Limine menu in Hackerman's colors, drawn as Limine draws it](preview.png)
 
 ## Install
 
@@ -68,9 +68,11 @@ leaves your last colors in place.
 
 ## Good to know
 
-- **The pictures are drawings,** not photos of the real screen: Limine can't
-  be captured without rebooting. They use Limine's real layout and the same
-  colors OmaBoot writes, plus the 16 menu colors as blocks under the menu.
+- **The pictures are what Limine draws.** Limine can't be captured without
+  rebooting, so OmaBoot draws the menu with Limine's own font and layout, in
+  the colors it writes, and checks that against real screenshots pixel for
+  pixel. Only the 16 menu colors, as blocks under the menu, aren't on the
+  real screen.
 - **`omarchy refresh limine` resets the whole boot menu file** to Omarchy's
   defaults, colors included. Pick again afterwards if you want your theme
   back.
@@ -91,6 +93,14 @@ look at [OmaVT](https://github.com/AlxWolfenstein97/omavt) for the console.
 | Tokyo Night on Limine | The same picture after the switch to systemd-boot |
 | --- | --- |
 | ![OmaBoot's picture of the Limine menu on Tokyo Night](preview-tokyo-night.png) | ![The same picture with a red band: not on this machine, it starts with systemd-boot](preview-tokyo-night-systemd-boot.png) |
+
+Not sure which one starts your machine? Hold a key while it boots. Limine's
+menu is colored, with a tree of entries; systemd-boot's is plain black and
+gray, with one line per entry. These are both on Omarchy 4.6.1, in a VM:
+
+| Limine (here in Hackerman's colors from OmaBoot) | systemd-boot (no colors to change) |
+| --- | --- |
+| ![The real Limine menu in a VM, in Hackerman's colors](limine-real.png) | ![The real systemd-boot menu in a VM: black, with a gray bar on the selected entry](systemd-boot-real.png) |
 
 ## Siblings
 
@@ -153,11 +163,21 @@ every push.
 ### Pictures
 
 Limine has no way to render off-screen, and theme authors aren't asked for
-boot screenshots. Instead a clean capture of Omarchy 4.0.4's Limine in QEMU
-fixed the layout, and Pillow redraws it for every theme: the branding, help line,
-the entry tree with one selected row in inverse, and the line at the bottom,
-centered as on the real screen, with `term_palette` and
-`term_palette_bright` as two rows of blocks below it.
+boot screenshots. So OmaBoot draws the screen the way Limine does: Limine's
+own 8x16 font (`lib/limine-font.bin`, from Limine 12.11.3, BSD-2; see
+`lib/limine-font.LICENSE`) in its 9-pixel cells, and the layout rules of its
+menu code: the branding, the help rows for the selected entry, the entry tree
+with its box-drawing lines centered on the screen, the selected entry in
+reverse video and its first comment near the bottom. `tests/limine_screen.py`
+renders the menu of a Limine test VM in three themes and compares it with
+real screenshots of that VM (`tests/reference/limine-screen/`): they match
+pixel for pixel. CI runs it on every push.
+
+The picker's picture is a 768x432 screen doubled to 1536x864. Limine draws
+its font 1:1 below about 2560x1440, so that reads like a laptop screen, where
+a full-HD one would make the text too small for a picker tile. Below the
+tree, `term_palette` and `term_palette_bright` show as two rows of blocks,
+which the real screen doesn't have.
 
 The entry tree is your own. `/boot/limine.conf` can only be read as root, so
 whenever OmaBoot reads it with your password (to apply or clear colors), it
@@ -165,18 +185,17 @@ keeps a small copy in `~/.cache/omarchy/omaboot/boot-menu.json`: each entry's
 title, depth, whether a folder starts open (`/+`), whether it boots, and its
 first comment. Paths, command lines and the `machine-id=` comment are never
 kept. The picture then shows what Limine shows when you press a key during
-boot: closed folders' contents hidden, the first row selected, its first
-comment at the bottom, and `S Firmware Setup` only on a UEFI machine. That
-was checked against the real menu on a Limine test VM, with snapshots. Until
-OmaBoot has applied a theme, and in the repo's pictures
-(`OMABOOT_SAMPLE_MENU=1`), you see the sample: the `linux-omarchy` tree with
-five snapshots open (dated from when the installed Omarchy version arrived,
-read from pacman), `EFI fallback` and the version, so a published picture
-never shows anyone's own menu.
+boot: closed folders' contents hidden, the first entry that boots selected
+(Omarchy's `default_entry`, its kernel), its first comment at the bottom, and
+`S Firmware Setup` only on a UEFI machine. Until OmaBoot has applied a theme,
+and in the repo's pictures (`OMABOOT_SAMPLE_MENU=1`), you see the sample: the
+`linux-omarchy` tree with five snapshots open (dated from when the installed
+Omarchy version arrived, read from pacman), plus `EFI fallback` on a UEFI
+machine, so a published picture never shows anyone's own menu.
 
 When `omarchy-boot-backend` reports anything but `limine`, `boot_warning`
-adds a full-width band in the theme's red color slot between the menu and
-the color blocks, naming the boot menu the machine has. The picker's side
+adds a full-width band in the theme's red color slot below the color blocks,
+naming the boot menu the machine has. The picker's side
 stripes land on it, so every tile shows it. `OMABOOT_SAMPLE_MENU=1` leaves it
 out. A pick there exits 1 with the reason; the quiet path (`--quiet`) exits
 0 silently, so nothing complains on every theme switch.
@@ -229,4 +248,5 @@ bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/check.sh
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). `lib/limine-font.bin` is Limine's built-in font (BSD-2-Clause, see
+[lib/limine-font.LICENSE](lib/limine-font.LICENSE)).
