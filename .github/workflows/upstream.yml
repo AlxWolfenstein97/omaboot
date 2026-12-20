@@ -1,0 +1,35 @@
+name: upstream
+
+# Weekly: has Catppuccin changed a file this plugin's checks compare against
+# (tests/upstream.txt)? A change fails the run, so it shows up here and in
+# GitHub's mail, before anyone notices by eye. Then: refresh the copy in
+# tests/, run check.sh, look at the result, bump the version.
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Catppuccin's files
+        run: |
+          changed=0
+          while read -r repo path ours skip; do
+            case $repo in ''|'#'*) continue ;; esac
+            if ! curl -fsSL -o "$RUNNER_TEMP/theirs" "https://raw.githubusercontent.com/catppuccin/$repo/HEAD/$path"; then
+              echo "::warning::couldn't read catppuccin/$repo $path"; continue
+            fi
+            theirs=$(git hash-object "$RUNNER_TEMP/theirs")
+            if [ -f "$ours" ]; then mine=$(tail -n +$(( ${skip:-0} + 1 )) "$ours" | git hash-object --stdin); else mine=$ours; fi
+            if [ "$theirs" = "$mine" ]; then
+              echo "- catppuccin/$repo \`$path\`: unchanged" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- catppuccin/$repo \`$path\`: **changed**" >> "$GITHUB_STEP_SUMMARY"
+              echo "::notice::catppuccin/$repo changed $path"
+              changed=1
+            fi
+          done < tests/upstream.txt
+          [ "$changed" = 0 ] || exit 1

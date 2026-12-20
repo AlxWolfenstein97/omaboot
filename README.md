@@ -260,6 +260,8 @@ omaboot current                     # the theme last applied
 bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/check.sh
 ```
 
+A weekly job also compares the Catppuccin files those checks use with Catppuccin's current Limine port (`tests/upstream.txt`), so a change on their side shows up on its own.
+
 ### Credits
 
 - [catppuccin/limine](https://github.com/catppuccin/limine): the reference in
