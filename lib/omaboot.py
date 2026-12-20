@@ -1296,7 +1296,7 @@ def cmd_uninstall_menu(_: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="omaboot", description=__doc__)
+    parser = argparse.ArgumentParser(prog="omaboot", description="OmaBoot: the Limine boot menu in your Omarchy theme's colors.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("list", help="List Omarchy theme slugs with colors.toml").set_defaults(func=cmd_list)
