@@ -52,8 +52,10 @@ one to look at: it colors the text console, which every machine has.
 3. Reboot to see it.
 
 The boot menu doesn't follow theme switches on its own: changing it needs
-your password each time, so it only changes when you pick. Pick **Tokyo
-Night** to get Omarchy's install-day colors back.
+your password each time, so it only changes when you pick. That's on
+purpose: Omarchy's own boot tools ask for your password too, and you only see
+the menu after a reboot anyway, so following every switch wouldn't show you
+anything sooner. Pick **Tokyo Night** to get Omarchy's install-day colors back.
 
 ## Turn it off or remove it
 
