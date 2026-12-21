@@ -4,6 +4,9 @@ name: upstream
 # (tests/upstream.txt)? A change fails the run, so it shows up here and in
 # GitHub's mail, before anyone notices by eye. Then: refresh the copy in
 # tests/, run check.sh, look at the result, bump the version.
+#
+# Also: has the app itself added or dropped a color setting
+# (tests/app-watch.txt, tests/app_watch.py)?
 on:
   schedule:
     - cron: "23 16 * * 2"   # Tuesdays 8 AM Pacific (9 AM in summer)
@@ -33,3 +36,9 @@ jobs:
             fi
           done < tests/upstream.txt
           [ "$changed" = 0 ] || exit 1
+      - name: The app's own color settings
+        # Runs even when Catppuccin's files changed above, so both show up.
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tests/app_watch.py

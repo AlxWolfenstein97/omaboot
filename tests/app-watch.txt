@@ -1,0 +1,3 @@
+# App watch: see tests/app_watch.py. Tab-separated: name, url, pattern, [section].
+# Limine's color settings, from its config reference.
+limine-colors	https://codeberg.org/Limine/Limine/raw/tag/{codeberg-release:Limine/Limine}/CONFIG.md	(?m)^\s*\*\s*`(term_(?:palette|background|foreground)[a-z_]*|interface_[a-z_]*colou?r|backdrop)`

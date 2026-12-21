@@ -1,10 +1,13 @@
 name: check
 
-# Runs the plugin's own check.sh against the real Omarchy 4.6 tools on Arch.
+# Runs the plugin's own check.sh against the real Omarchy tools on Arch: the newest
+# stable release, also weekly, so a new Omarchy that breaks something shows up.
 on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "29 16 * * 2"   # Tuesdays 8 AM Pacific (9 AM in summer)
 
 jobs:
   check:
@@ -18,8 +21,11 @@ jobs:
       - name: Packages
         run: pacman -Syu --noconfirm --needed git python python-pillow jq npm which diffutils ttf-dejavu sudo ripgrep adwaita-cursors adw-gtk-theme gtk3 >/dev/null
       - uses: actions/checkout@v7
-      - name: Omarchy 4.6
-        run: git clone -q --depth 1 --branch v4.6.1 https://github.com/omacom/omarchy /usr/share/omarchy
+      - name: Omarchy, newest stable release
+        run: |
+          tag=$(git ls-remote --tags --refs https://github.com/omacom/omarchy | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          echo "Checked against Omarchy $tag" >> "$GITHUB_STEP_SUMMARY"
+          git clone -q --depth 1 --branch "$tag" https://github.com/omacom/omarchy /usr/share/omarchy
       - name: check.sh
         run: |
           useradd -m tester

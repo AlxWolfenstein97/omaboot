@@ -262,7 +262,7 @@ omaboot current                     # the theme last applied
 bash ~/.config/omarchy/plugins/io.github.alxwolfenstein97.omaboot/check.sh
 ```
 
-A weekly job also compares the Catppuccin files those checks use with Catppuccin's current Limine port (`tests/upstream.txt`), so a change on their side shows up on its own.
+A weekly job also compares the Catppuccin files those checks use with Catppuccin's current Limine port (`tests/upstream.txt`), so a change on their side shows up on its own. It also watches Limine itself: when a new Limine release adds or drops one of its color settings (`tests/app-watch.txt`), the job fails so somebody looks.
 
 ### Credits
 

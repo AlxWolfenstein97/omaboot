@@ -1,0 +1,12 @@
+# From https://codeberg.org/Limine/Limine/raw/tag/v11.2.1/CONFIG.md
+backdrop
+interface_branding_color
+interface_branding_colour
+interface_help_color
+interface_help_colour
+term_background
+term_background_bright
+term_foreground
+term_foreground_bright
+term_palette
+term_palette_bright
