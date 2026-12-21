@@ -283,7 +283,7 @@ def sync_slug(state: Path, desktop: str | None, available) -> str | None:
 # --------------------------------------------------------------------------- files
 
 
-def write_if_changed(path: Path, content: str | bytes, mode: int = 0o644) -> bool:
+def write_if_changed(path: Path, content: str | bytes, mode: int | None = None) -> bool:
     """atomic_write, but only when the content differs; True when it wrote.
 
     For files another program watches (Hyprland reloads its whole config
@@ -300,10 +300,20 @@ def write_if_changed(path: Path, content: str | bytes, mode: int = 0o644) -> boo
     return True
 
 
-def atomic_write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
-    """Replace ``path`` in one step: a crash leaves the old file or the new one."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+def atomic_write(path: Path, content: str | bytes, mode: int | None = None) -> None:
+    """Replace ``path`` in one step: a crash leaves the old file or the new one.
+
+    A link is followed and the file it points at is replaced, so a dotfile
+    kept in a dotfiles folder stays linked. An existing file keeps its
+    permissions unless ``mode`` says otherwise; a new one gets 0644."""
+    target = Path(os.path.realpath(path))
+    if mode is None:
+        try:
+            mode = target.stat().st_mode & 0o7777
+        except OSError:
+            mode = 0o644
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(target.parent), prefix=f".{target.name}.", suffix=".tmp")
     try:
         os.fchmod(fd, mode)
         with os.fdopen(fd, "wb" if isinstance(content, bytes) else "w",
@@ -311,7 +321,7 @@ def atomic_write(path: Path, content: str | bytes, mode: int = 0o644) -> None:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        os.replace(tmp, target)
     except BaseException:
         try:
             os.unlink(tmp)

@@ -10,7 +10,13 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-"$here/bin/oma-update-notice" --arm io.github.alxwolfenstein97.omaboot >/dev/null 2>&1 || true
+# Update notice: asked in a terminal; --yes counts as yes; the quiet start-up
+# only restores an earlier yes.
+case " $* " in
+  *" --quiet "*) "$here/bin/oma-update-notice" --restore io.github.alxwolfenstein97.omaboot >/dev/null 2>&1 || true ;;
+  *" --yes "*|*" -y "*) "$here/bin/oma-update-notice" --arm io.github.alxwolfenstein97.omaboot || true ;;
+  *) "$here/bin/oma-update-notice" --offer io.github.alxwolfenstein97.omaboot || true ;;
+esac
 quiet=0
 no_pkgs=0
 assume_yes=0

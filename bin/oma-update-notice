@@ -4,24 +4,64 @@
 # stays `omarchy plugin update`. Every plugin of the family ships this same
 # file; the first one to run in an update does it for all of them.
 #
-#   oma-update-notice            check (what the post-update hook runs)
-#   oma-update-notice --arm ID   install this plugin's post-update hook
-#   oma-update-notice --disarm ID
+#   oma-update-notice              check (what the post-update hook runs)
+#   oma-update-notice --offer ID   ask once in a terminal; a yes arms the hook
+#   oma-update-notice --arm ID     yes without asking (install.sh --yes)
+#   oma-update-notice --restore ID re-arm only after an earlier yes (the quiet
+#                                  start-up never arms anything on its own)
+#   oma-update-notice --disarm ID  take the hook and the yes back
+#
+# The hook is ~/.config/omarchy/hooks/post-update.d/ID-update-notice. A file
+# there that this plugin didn't write (no "ID:managed-hook" line) is left
+# alone, on arm and on disarm.
 set -uo pipefail
 
 plugins="${OMA_PLUGINS_DIR:-$HOME/.config/omarchy/plugins}"
 hooks="${OMA_HOOKS_DIR:-$HOME/.config/omarchy/hooks}/post-update.d"
 self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
+consent="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/oma-update-notice"
+
+ours() { # <hook> <id>: a plain file carrying this plugin's marker line
+  [[ -f $1 && ! -L $1 ]] && grep -qxF "# $2:managed-hook: says when the family has plugin updates." "$1"
+}
+
+arm() { # <id>
+  local hook="$hooks/$1-update-notice" body
+  body=$(printf '#!/bin/bash\n# %s:managed-hook: says when the family has plugin updates.\n[[ -x "%s" ]] && "%s"\nexit 0\n' "$1" "$self" "$self")
+  mkdir -p "$consent" && : >"$consent/$1"
+  if [[ -e $hook || -L $hook ]] && ! ours "$hook" "$1"; then
+    printf 'oma-update-notice: %s is not ours; left alone\n' "$hook" >&2
+    return 0
+  fi
+  [[ -f $hook && $(<"$hook") == "$body" ]] && return 0
+  mkdir -p "$hooks" && printf '%s\n' "$body" >"$hook.tmp.$$" && chmod 755 "$hook.tmp.$$" \
+    && mv -f "$hook.tmp.$$" "$hook"
+}
+
 case ${1:-} in
+  --offer)
+    id=${2:?id}
+    if [[ -f $consent/$id ]]; then arm "$id"; exit 0; fi
+    [[ -t 0 && -t 1 ]] || exit 0
+    read -r -p "After omarchy update, say when AlxWolfenstein97's plugins have updates (a post-update hook that only looks)? [Y/n] " answer || exit 0
+    [[ -z $answer || $answer == [Yy]* ]] && arm "$id"
+    exit 0 ;;
   --arm)
-    hook="$hooks/${2:?id}-update-notice"
-    body=$(printf '#!/bin/bash\n# %s:managed-hook: says when the family has plugin updates.\n[[ -x "%s" ]] && "%s"\nexit 0\n' "$2" "$self" "$self")
-    [[ -f $hook && $(<"$hook") == "$body" ]] && exit 0
-    mkdir -p "$hooks" && printf '%s\n' "$body" >"$hook" && chmod 755 "$hook"
+    arm "${2:?id}"; exit 0 ;;
+  --restore)
+    id=${2:?id}
+    if [[ -f $consent/$id ]]; then
+      arm "$id"
+    elif ours "$hooks/$id-update-notice" "$id"; then
+      # Armed by an older version that didn't ask: take it back until a yes.
+      rm -f "$hooks/$id-update-notice"
+    fi
     exit 0 ;;
   --disarm)
-    rm -f "$hooks/${2:?id}-update-notice"
+    id=${2:?id}
+    ours "$hooks/$id-update-notice" "$id" && rm -f "$hooks/$id-update-notice"
+    rm -f "$consent/$id"
     exit 0 ;;
 esac
 
