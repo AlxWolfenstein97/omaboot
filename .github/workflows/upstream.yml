@@ -1,19 +1,19 @@
 name: upstream
 
-# Weekly: has Catppuccin changed a file this plugin's checks compare against
+# Weekly (Tuesdays): has Catppuccin changed a file this plugin's checks compare against
 # (tests/upstream.txt)? A change fails the run, so it shows up here and in
 # GitHub's mail, before anyone notices by eye. Then: refresh the copy in
 # tests/, run check.sh, look at the result, bump the version.
 on:
   schedule:
-    - cron: "23 6 * * 1"
+    - cron: "23 16 * * 2"   # Tuesdays 8 AM Pacific (9 AM in summer)
   workflow_dispatch:
 
 jobs:
   upstream:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Catppuccin's files
         run: |
           changed=0

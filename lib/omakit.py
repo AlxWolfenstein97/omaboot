@@ -1,8 +1,9 @@
 """omakit: helpers shared by the Oma* extender plugins.
 
-Synced from oma-workbench/shared/omakit.py by tools/sync-shared.sh. Do not edit
-a plugin's copy: edit the workbench file and re-sync, so the plugins cannot
-drift apart. Each plugin still ships its own copy and stays installable alone.
+The source is Chroma's tools/omakit.py; tools/sync-shared.sh there copies it
+into each plugin. Do not edit a plugin's copy: edit Chroma's and re-sync, so the
+plugins cannot drift apart. Each plugin still ships its own copy and stays
+installable alone.
 
 Nothing here knows a plugin's own paths or environment variables; helpers that
 need them take them as arguments.
