@@ -9,7 +9,7 @@ name: upstream
 # (tests/app-watch.txt, tests/app_watch.py)?
 on:
   schedule:
-    - cron: "23 16 * * 2"   # Tuesdays 8 AM Pacific (9 AM in summer)
+    - cron: "23 18 * * 2"   # Tuesdays 10 AM Pacific (11 AM in summer)
   workflow_dispatch:
 
 jobs:
